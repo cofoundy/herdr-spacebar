@@ -4,18 +4,19 @@
 # PRIVATE_TERMS comes from the environment, never from a file in the repo.
 set -u
 fail=0
-pat='/Users/|/home/[a-z]|/private/tmp|scratchpad|@(gmail|uni\.pe|cofoundy\.dev)'
-[ -n "${PRIVATE_TERMS:-}" ] && pat="$pat|$PRIVATE_TERMS"
+pat='/Users/[A-Za-z]|/home/[a-z]|/private/tmp|scratchpad|@(gmail|uni\.pe|cofoundy\.dev)'
 revs=HEAD
 [ "${1:-}" = "--history" ] && revs=$(git rev-list --all)
 for r in $revs; do
   if git grep -nIiE "$pat" "$r" -- . ':!scripts/check-private.sh' ':!tests/*' ':!NOTICE' ':!mods/spacebar/lib.js'; then fail=1; fi
+  # Names as whole words, so "genera" doesn't catch "generated".
+  if [ -n "${PRIVATE_TERMS:-}" ] && git grep -nIiwE "$PRIVATE_TERMS" "$r" -- .; then fail=1; fi
 done
 if command -v tesseract >/dev/null; then
   for r in $revs; do
     for f in $(git ls-tree -r "$r" --name-only | grep -iE '\.(png|jpe?g|gif)$'); do
       t=$(git show "$r:$f" | tesseract stdin - 2>/dev/null)
-      if printf '%s' "$t" | grep -qiE "cofoundy${PRIVATE_TERMS:+|$PRIVATE_TERMS}"; then echo "image $r:$f matches"; fail=1; fi
+      if printf '%s' "$t" | grep -qiwE "cofoundy${PRIVATE_TERMS:+|$PRIVATE_TERMS}"; then echo "image $r:$f matches"; fail=1; fi
     done
   done
 else
