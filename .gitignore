@@ -10,3 +10,4 @@ demo/*/.hyperframes/
 demo/*/renders/
 demo/*/node_modules/
 demo/*/.impeccable/
+.impeccable/
