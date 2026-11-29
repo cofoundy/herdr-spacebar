@@ -41,12 +41,12 @@ Already on herdr-space-folders or herdr-space-icons? Your folders and icons carr
 The first of these that exists:
 
 1. the icon you picked (right-click a space → **Change icon…**),
-2. a file in the repo: `.herdr/icon.svg` first, then the favicon, app icon or logo,
+2. a file in the repo: `.herdr/icon.svg` (or `.png`) first, then the favicon, app icon or logo, in the root's web folders or one folder down (`frontend/public`, `apps/web/public`),
 3. the GitHub photo of the repo's owner (org or person),
 4. its folder's icon, when the folder is set to show it on its spaces,
 5. Herdr's colored letter.
 
-**Want your project to look right for everyone?** Commit a square SVG at `.herdr/icon.svg`. It wins over the favicon on every machine.
+**Want your project to look right for everyone?** Commit a square SVG at `.herdr/icon.svg`, or a symlink to the logo the app already ships (`ln -s ../frontend/public/logo.svg .herdr/icon.svg`). It wins over the favicon on every machine.
 
 ## Everything else it does
 

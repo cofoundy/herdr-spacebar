@@ -41,13 +41,14 @@ for d in .herdr . web public wwwroot docroot html static assets assets/icons ass
   web/themes/custom/* wwwroot/themes/custom/* docroot/themes/custom/* \\
   web/themes/custom/*/favicon web/themes/custom/*/images wwwroot/themes/custom/*/favicon \\
   wp-content/themes/* wp-content/themes/*/assets/images wp-content/themes/*/images \\
-  web/app/themes/* web/app/themes/*/assets/images public/wp-content/themes/*; do
+  web/app/themes/* web/app/themes/*/assets/images public/wp-content/themes/* \\
+  */public */app */src/app apps/*/public apps/*/app apps/*/src/app; do
   [ -d "$d" ] || continue
   for f in "$d"/*; do
     case "\${f##*/}" in
-      favicon*.svg|favicon*.png|favicon.ico|icon.svg|icon.png|apple-touch-icon*.png|apple-icon*.png|android-chrome-*.png|logo.svg|logo.png)
+      favicon*.svg|favicon*.png|favicon.ico|icon.svg|icon.png|apple-touch-icon*.png|apple-icon*.png|android-chrome-*.png|logo.svg|logo.png|isologo*.svg|isologo*.png)
         [ -f "$f" ] && [ -s "$f" ] || continue
-        s=$(stat -c '%Y %s' "$f" 2>/dev/null || stat -f '%m %z' "$f" 2>/dev/null) || continue
+        s=$(stat -L -c '%Y %s' "$f" 2>/dev/null || stat -L -f '%m %z' "$f" 2>/dev/null) || continue
         printf '%s %s\\n' "$s" "\${f#./}" ;;
     esac
   done

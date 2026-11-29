@@ -51,6 +51,8 @@ export function score(path) {
   else if (name === "favicon.png") s = 78;
   else if (name === "favicon.ico") s = 70;
   else if (/^favicon/.test(name)) s = 60;
+  else if (/^isologo.*\.svg$/.test(name)) s = 45;
+  else if (/^isologo.*\.png$/.test(name)) s = 42;
   else if (name === "logo.svg") s = 40;
   else if (name === "logo.png") s = 35;
   else return -1;
