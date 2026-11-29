@@ -9,8 +9,8 @@ revs=HEAD
 [ "${1:-}" = "--history" ] && revs=$(git rev-list --all)
 for r in $revs; do
   if git grep -nIiE "$pat" "$r" -- . ':!scripts/check-private.sh' ':!tests/*' ':!NOTICE' ':!mods/spacebar/lib.js'; then fail=1; fi
-  # Names as whole words, so "genera" doesn't catch "generated".
-  if [ -n "${PRIVATE_TERMS:-}" ] && git grep -nIiwE "$PRIVATE_TERMS" "$r" -- .; then fail=1; fi
+  # Names as whole words, so a short name does not catch a longer word.
+  if [ -n "${PRIVATE_TERMS:-}" ] && git grep -nIiwE "$PRIVATE_TERMS" "$r" -- . ':!scripts/check-private.sh'; then fail=1; fi
 done
 if command -v tesseract >/dev/null; then
   for r in $revs; do
