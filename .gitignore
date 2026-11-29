@@ -5,3 +5,7 @@ mods/*/jsconfig.json
 mods/*/gpui-kit.d.ts
 mods/*/herdr.d.ts
 mods/*/icons.json
+# HyperFrames work files (renders are attached to the README, not committed)
+demo/*/.hyperframes/
+demo/*/renders/
+demo/*/node_modules/

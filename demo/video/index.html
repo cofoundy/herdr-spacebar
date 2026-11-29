@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>herdr-spacebar demo</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=block" rel="stylesheet" />
+    <style>
+      :root {
+        --ground: #08090b;
+        --ink: #f4f4f5;
+        --muted: #9a9ca3;
+        --accent: #a5b4fc;
+        --panel-dark: #101114;
+        --panel-light: #f1f1ee;
+        --font-display: "Geist", "Helvetica Neue", Arial, sans-serif;
+        --font-mono: "Geist Mono", Menlo, monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: var(--font-display); color: var(--ink); }
+      #stage { position: absolute; inset: 0; }
+      #glow { position: absolute; left: -200px; top: -150px; width: 1500px; height: 1300px;
+        background: radial-gradient(closest-side, rgba(99, 102, 241, 0.20), rgba(99, 102, 241, 0) 70%); }
+      #glow-light { position: absolute; inset: 0; background: linear-gradient(160deg, #e9e9e4, #d9dbe3); opacity: 0; }
+
+      /* The sidebar: real takes, 560x370 px at 2x, shown at 1.6x. */
+      #panel { position: absolute; left: 170px; top: 230px; width: 896px; height: 592px; border-radius: 22px;
+        background: var(--panel-dark); border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55); overflow: hidden; }
+      #panel-light-bg { position: absolute; inset: 0; background: var(--panel-light); opacity: 0; }
+      .take { position: absolute; left: 0; top: 0; width: 896px; height: 592px; }
+      #take-icons { clip-path: inset(0 0 100% 0); }
+      #take-folded, #take-light { opacity: 0; }
+
+      #captions { position: absolute; left: 1160px; top: 0; width: 680px; height: 1080px; }
+      .cap { position: absolute; left: 0; top: 470px; width: 680px; font-size: 62px; line-height: 1.08;
+        font-weight: 600; letter-spacing: -0.035em; opacity: 0; }
+      .cap em { font-style: normal; color: var(--accent); }
+
+      .callout { position: absolute; left: 1100px; height: 60px; display: flex; align-items: center; gap: 18px; opacity: 0; }
+      .callout .rule { width: 0px; height: 2px; background: var(--accent); }
+      .callout .txt { font-size: 34px; font-weight: 500; letter-spacing: -0.02em; white-space: nowrap; }
+      .callout code { font-family: var(--font-mono); font-size: 30px; color: var(--accent); }
+
+      #pointer { position: absolute; left: 0; top: 0; width: 40px; height: 40px; opacity: 0; }
+      #ripple { position: absolute; width: 56px; height: 56px; border-radius: 28px; border: 3px solid var(--accent); opacity: 0; }
+
+      #end { position: absolute; inset: 0; background: var(--ground); opacity: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
+      #end h1 { font-size: 118px; font-weight: 700; letter-spacing: -0.05em; }
+      #end .line { font-size: 40px; color: var(--muted); letter-spacing: -0.02em; }
+      #end .install { margin-top: 26px; font-family: var(--font-mono); font-size: 34px; color: var(--accent);
+        padding: 18px 34px; border-radius: 14px; border: 1px solid rgba(165, 180, 252, 0.35); background: rgba(165, 180, 252, 0.07); }
+      #end .credits { position: absolute; bottom: 70px; font-size: 28px; color: #6b6e76; }
+      .endpart { opacity: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="27" data-width="1920" data-height="1080">
+      <div id="stage" class="clip" data-start="0" data-duration="27">
+        <div id="glow"></div>
+        <div id="glow-light"></div>
+
+        <div id="panel">
+          <div id="panel-light-bg"></div>
+          <img id="take-letters" class="take" src="assets/letters.png" alt="" />
+          <img id="take-icons" class="take" src="assets/icons.png" alt="" />
+          <img id="take-folded" class="take" src="assets/folded.png" alt="" />
+          <img id="take-light" class="take" src="assets/light.png" alt="" />
+        </div>
+
+        <div id="captions">
+          <div id="cap1" class="cap">Every space is a letter.</div>
+          <div id="cap2" class="cap">Which one was the web&nbsp;app?</div>
+          <div id="cap3" class="cap"><em>herdr-spacebar</em> gives each one its face.</div>
+          <div id="cap5" class="cap">Folders keep them together.</div>
+          <div id="cap6" class="cap">Light and dark.</div>
+        </div>
+
+        <div id="co1" class="callout" style="top: 493px"><div class="rule"></div><div class="txt"><code>.herdr/icon.svg</code> in the repo</div></div>
+        <div id="co2" class="callout" style="top: 608px"><div class="rule"></div><div class="txt">its GitHub owner's photo</div></div>
+        <div id="co3" class="callout" style="top: 720px"><div class="rule"></div><div class="txt">nothing found: the letter stays</div></div>
+
+        <div id="ripple"></div>
+        <svg id="pointer" viewBox="0 0 40 40"><path d="M6 3 L6 31 L13.5 24.5 L18.5 36 L23.5 33.8 L18.6 22.6 L28.5 22.6 Z" fill="#ffffff" stroke="#111" stroke-width="2" stroke-linejoin="round" /></svg>
+
+        <div id="end">
+          <h1 class="endpart" id="end-name">herdr-spacebar</h1>
+          <div class="endpart line" id="end-line">Folders and project icons for the Herdr spaces list</div>
+          <div class="endpart install" id="end-install">github.com/cofoundy/herdr-spacebar</div>
+          <div class="endpart credits" id="end-credits">Built on herdr-space-folders and herdr-space-icons</div>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Points in the take (560x370) -> stage: panel at (170, 230), scale 1.6.
+      const P = (x, y) => ({ x: 170 + x * 1.6, y: 230 + y * 1.6 });
+      const chevron = P(506, 110);
+      const tl = gsap.timeline({ paused: true });
+      const capIn = (id, at) => tl.fromTo(id, { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.5, ease: "power3.out" }, at);
+      const capOut = (id, at) => tl.to(id, { opacity: 0, filter: "blur(8px)", duration: 0.3, ease: "power2.in" }, at);
+
+      // 1-2: letters, slow push-in.
+      // Frame 0 already shows the panel and the first line (it is the thumbnail).
+      tl.fromTo("#panel", { scale: 0.97 }, { scale: 1, duration: 3.5, ease: "power2.out" }, 0);
+      tl.set("#cap1", { opacity: 1 }, 0); capOut("#cap1", 2.6);
+      capIn("#cap2", 2.9); capOut("#cap2", 5.3);
+      tl.to("#take-letters", { opacity: 0.55, duration: 0.6, ease: "power2.out" }, 3.8);
+
+      // 3: the product appears: icons replace letters row by row (top to bottom wipe).
+      tl.set("#take-letters", { opacity: 1 }, 5.2);
+      tl.fromTo("#take-icons", { clipPath: "inset(0% 0% 100% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 1.1, ease: "power2.inOut" }, 5.2);
+      tl.fromTo("#panel", { boxShadow: "0 40px 120px rgba(0,0,0,0.55)" }, { boxShadow: "0 40px 140px rgba(99,102,241,0.45)", duration: 0.8, ease: "power2.out" }, 5.2);
+      capIn("#cap3", 5.5); capOut("#cap3", 8.6);
+
+      // 4: callouts, one per row.
+      [["#co1", 9.0], ["#co2", 10.6], ["#co3", 12.2]].forEach(([id, at]) => {
+        tl.to(id, { opacity: 1, duration: 0.01 }, at);
+        tl.fromTo(`${id} .rule`, { width: 0 }, { width: 60, duration: 0.45, ease: "expo.out" }, at);
+        tl.fromTo(`${id} .txt`, { opacity: 0, x: -14 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, at + 0.12);
+      });
+      tl.to(["#co1", "#co2", "#co3"], { opacity: 0, duration: 0.35, ease: "power2.in", stagger: 0.05 }, 14.5);
+
+      // 5: drawn pointer folds the folder, then opens it again.
+      capIn("#cap5", 15.1);
+      tl.set("#pointer", { opacity: 0, x: chevron.x + 160, y: chevron.y + 260, scale: 1 }, 0);
+      tl.set("#ripple", { opacity: 0, scale: 0.4, x: chevron.x - 28, y: chevron.y - 28 }, 0);
+      tl.to("#pointer", { opacity: 1, x: chevron.x - 6, y: chevron.y - 4, duration: 0.9, ease: "power3.out" }, 15.2);
+      const click = (at) => {
+        tl.to("#pointer", { scale: 0.86, duration: 0.08, yoyo: true, repeat: 1, ease: "power1.inOut" }, at);
+        tl.set("#ripple", { opacity: 0.9, scale: 0.4 }, at);
+        tl.to("#ripple", { opacity: 0, scale: 1.4, duration: 0.5, ease: "power2.out" }, at);
+      };
+      click(16.2); tl.set("#take-folded", { opacity: 1 }, 16.26);
+      click(17.6); tl.set("#take-folded", { opacity: 0 }, 17.66);
+      tl.to("#pointer", { opacity: 0, x: chevron.x + 90, y: chevron.y + 150, duration: 0.5, ease: "power3.in" }, 18.2);
+      capOut("#cap5", 18.6);
+
+      // 6: dark to light.
+      tl.to(["#take-light", "#panel-light-bg", "#glow-light"], { opacity: 1, duration: 0.7, ease: "power2.inOut" }, 19.2);
+      tl.to("#panel", { borderColor: "rgba(0,0,0,0.10)", boxShadow: "0 40px 120px rgba(40,40,60,0.25)", duration: 0.7, ease: "power2.inOut" }, 19.2);
+      tl.to("#captions", { color: "#18181b", duration: 0.7, ease: "power2.inOut" }, 19.2);
+      capIn("#cap6", 19.5); capOut("#cap6", 21.6);
+
+      // 7: end card.
+      tl.to("#end", { opacity: 1, duration: 0.6, ease: "power2.inOut" }, 22.0);
+      tl.fromTo("#end-name", { opacity: 0, filter: "blur(12px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.7, ease: "expo.out" }, 22.4);
+      tl.fromTo("#end-line", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 22.8);
+      tl.fromTo("#end-install", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 23.1);
+      tl.fromTo("#end-credits", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, 23.5);
+
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

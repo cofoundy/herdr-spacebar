@@ -1,6 +1,13 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
+  <img alt="herdr-spacebar: folders and project icons for the Herdr spaces list" src="assets/banner-light.png">
+</picture>
+
 # herdr-spacebar
 
 Folders and project icons for the spaces list of the [Herdr](https://herdr.dev) desktop app, in one mod.
+
+<!-- VIDEO: drop demo/video/renders/spacebar-demo.mp4 into GitHub's editor here; it becomes a user-attachments URL. -->
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/sidebar-dark.png">

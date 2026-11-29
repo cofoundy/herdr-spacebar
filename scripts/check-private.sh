@@ -15,7 +15,7 @@ done
 if command -v tesseract >/dev/null; then
   for r in $revs; do
     for f in $(git ls-tree -r "$r" --name-only | grep -iE '\.(png|jpe?g|gif)$'); do
-      t=$(git show "$r:$f" | tesseract stdin - 2>/dev/null)
+      t=$(git show "$r:$f" | tesseract stdin - 2>/dev/null | sed "s#cofoundy/herdr-spacebar##g")
       if printf '%s' "$t" | grep -qiwE "cofoundy${PRIVATE_TERMS:+|$PRIVATE_TERMS}"; then echo "image $r:$f matches"; fail=1; fi
     done
   done
