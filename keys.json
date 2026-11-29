@@ -1,0 +1,10 @@
+{
+  "layout:main-spacebar": {
+    "alt-down": "spacebar.next",
+    "alt-up": "spacebar.prev",
+    "ctrl-shift-pagedown": "spacebar.next",
+    "ctrl-shift-pageup": "spacebar.prev",
+    "ctrl-space shift-n": "spacebar.next",
+    "ctrl-space shift-p": "spacebar.prev"
+  }
+}

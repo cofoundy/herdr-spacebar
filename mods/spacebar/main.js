@@ -1,3 +1,13 @@
+// herdr-spacebar: the whole Spaces block of the sidebar. Folders of spaces
+// (from jankeesvw/herdr-space-folders, MIT) and an icon per space (from
+// sockiplastsmurfen/herdr-space-icons, Apache-2.0) in one mod, plus the GitHub
+// photo of a repo's owner. Both started as Herdr's own spaces mod (Apache-2.0).
+// See NOTICE for what changed.
+//
+// What a space shows where Herdr draws its letter, first that exists: the icon
+// picked for it, a file in its project (.herdr/icon.svg first), its remote
+// owner's GitHub photo, its folder's icon (when the folder asks), the letter.
+//
 // Workspace spaces: stable colored avatars, worktrees under their checkout,
 // grouped by machine when more than one is known. After a space's name, the repo
 // its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
@@ -16,15 +26,23 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand, settings } from "herdr";
+import { rule, collects, reach, lastPart, resolveIcon } from "./lib.js";
+import { findIcon, RESCAN, AVATARS_KEY } from "./icons.js";
+import { initOverlay, renderOverlay, openMenu, choiceOf, tileOf } from "./picker.js";
+
+const MOD = "spacebar";
 
 // A machine's folders live in a file in its home, so every screen showing its
+// spaces shows the same folders. It is herdr-space-folders' own file, read and
+// written as that mod does: moving to this mod (and back) keeps every folder.
 // spaces shows the same folders: { list: [{ id, name, folded }], of: { spaceId:
 // folderId }, at }, with space ids as that machine knows them. While this runs,
 // shared state holds them per machine ("" is this computer), so the sidebar, a
 // folder's menu and its edit dialog see a change at once.
 const FILE = "~/.config/herdr-space-folders.json";
 const key = (machine) => machine ?? "";
-const all = () => shared("space-folders") ?? {};
+const KEY = "spacebar.folders";
+const all = () => shared(KEY) ?? {};
 const folders = (machine) => all()[key(machine)] ?? { list: [], of: {} };
 const localId = (s) => (s.machine ? s.id.slice(s.machine.length + 1) : s.id);
 const URGENT = ["blocked", "done", "working"];
@@ -54,32 +72,11 @@ async function expand(machine, path) {
 // gives the first space that appears (on that machine, for a folder) its place
 // (see adopt).
 async function newSpaceIn(machine, id) {
-  setShared("space-folders.new", { machine, id, before: spaces().map((s) => s.id), until: Date.now() + 60000 });
+  setShared("spacebar.new", { machine, id, before: spaces().map((s) => s.id), until: Date.now() + 60000 });
   const path = id && folders(machine).list.find((f) => f.id === id)?.path;
   const folder = path ? await expand(machine, path).catch(() => null) : null;
   run("space.new", { ...(machine ? { machine } : {}), ...(folder ? { folder } : {}) });
 }
-
-// A rule of "Collect spaces from" takes a folder and everything in it. "~" is
-// any home, "*" any one folder name, and a rule starting with neither "/" nor
-// "~" is a folder name at any depth ("wbso-ai").
-export function rule(pattern) {
-  const p = pattern.trim().replace(/\/+$/, "");
-  if (!p) return null;
-  const body = p.replace(/^~/, "\u0000").split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")
-    .replace("\u0000", "(?:/home/[^/]+|/Users/[^/]+|/root)");
-  return new RegExp(`${/^[/~]/.test(p) ? "^" : "(?:^|/)"}${body}(?:/|$)`);
-}
-
-const collects = (f, path) => Boolean(path) && (f.match ?? "").split(",").some((p) => rule(p)?.test(path));
-
-// How deep into the path a folder's rules reach: 0 when none match. A rule
-// that takes ~/code/client wins over one that takes ~/code; a bare "*" reaches
-// least (it matches the first slash) but still counts.
-const reach = (f, path) => !path ? 0 : Math.max(0, ...(f.match ?? "").split(",").map((p) => {
-  const m = rule(p)?.exec(path);
-  return m ? 1 + m.index + m[0].replace(/\/$/, "").length : 0;
-}));
 
 // The folder whose rules reach deepest; the first one on a tie.
 function deepest(list, score) {
@@ -105,7 +102,7 @@ function machineFolder(m, rows, ps) {
 
 function saveFolders(machine, data) {
   const next = { list: data.list, of: data.of, at: Date.now() };
-  setShared("space-folders", { ...all(), [key(machine)]: next });
+  setShared(KEY, { ...all(), [key(machine)]: next });
   exec("sh", ["-c", `mkdir -p ~/.config && printf '%s\\n' "$1" > ${FILE}.tmp && mv ${FILE}.tmp ${FILE}`, "sh", JSON.stringify(next)], { on: machine })
     .catch(() => null);
 }
@@ -151,26 +148,27 @@ export function tone(t, status) {
 const NEW_FOLDER = "New folder";
 
 // A folder's icon, in place of a tile: an image in Herdr's home
-// ("mods/space-folders/icons/logo.svg"), a full path, or one from "~", in full color.
+// ("mods/spacebar/icons/logo.svg"), a full path, or one from "~", in full color.
 // The dark one while the app is dark, if it has one; else the one icon.
 const picture = (path, size = 18) => image(path.startsWith("~") ? home() + path.slice(1) : path).size(size).flex_none().rounded(5);
-const iconFor = (f) => (f && ((settings().dark && f.iconDark) || f.icon)) || null;
+// Dark goes by the theme shown (a layout can bring a light theme to a dark app).
+const dark = () => {
+  const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})/i.exec(String(theme().chrome ?? ""));
+  return m ? (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) < 128 : Boolean(settings().dark);
+};
+const iconFor = (f) => (f && ((dark() && f.iconDark) || f.icon)) || null;
 // A space's avatar: its folder's icon, when the folder puts it on its spaces.
 const iconOf = (machine, id) => {
   const f = id ? folders(machine).list.find((x) => x.id === id) : null;
   return f?.iconSpaces ? iconFor(f) : null;
 };
 
-// A path's last folder name: "~/Projects/herdr/" gives "herdr"; "~" or "/" give "".
-const lastPart = (p) => {
-  const part = p.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
-  return part === "~" ? "" : part;
-};
-
 export default class Spaces extends View {
   init(_props, cx) {
     // As an overlay of the sidebar: a folder's menu, or the dialog editing one.
-    const { folderMenu, edit, machine = null, fresh = false, overlay } = props() ?? {};
+    const { folderMenu, edit, mode, machine = null, fresh = false, overlay } = props() ?? {};
+    // The space's menu or its icon dialog (picker.js).
+    if (mode) return initOverlay(this, cx);
     if (folderMenu) { this.folderMenu = { id: folderMenu, machine, overlay }; return; }
     if (edit) {
       const f = folders(machine).list.find((x) => x.id === edit) ?? { name: NEW_FOLDER };
@@ -178,8 +176,8 @@ export default class Spaces extends View {
       this.name = InputState.new({ value: f.name ?? "" });
       this.path = InputState.new({ value: f.path ?? "", placeholder: "e.g. ~/Documents/github.com/owner/repo" });
       this.match = InputState.new({ value: f.match ?? "", placeholder: "e.g. wbso-ai, ~/code/client-*" });
-      this.icon = InputState.new({ value: f.icon ?? "", placeholder: "e.g. mods/space-folders/icons/logo.svg" });
-      this.iconDark = InputState.new({ value: f.iconDark ?? "", placeholder: "e.g. mods/space-folders/icons/logo-white.svg" });
+      this.icon = InputState.new({ value: f.icon ?? "", placeholder: "e.g. mods/spacebar/icons/logo.svg" });
+      this.iconDark = InputState.new({ value: f.iconDark ?? "", placeholder: "e.g. mods/spacebar/icons/logo-white.svg" });
       this.iconSpaces = Boolean(f.iconSpaces);
       for (const input of [this.icon, this.iconDark]) input.on("change", (_e, cx) => cx.notify());
       // The rules follow the start folder until they're given rules of their own.
@@ -216,6 +214,10 @@ export default class Spaces extends View {
     // The space in front at the last look and the folder it showed in, so a
     // space made from there (a key, the palette) can join it (see join).
     this.known = new Set(spaces().map((s) => s.id));
+    this.icons = {}; // space -> { rel, kind } from icons.js, null: what comes after
+    this.iconLook = {}; // space -> { key, at }: where and when its icon was looked for
+    // The block's { "avatars": false } turns the owners' photos off before any is fetched.
+    if (props()?.avatars === false && shared(AVATARS_KEY) !== false) setShared(AVATARS_KEY, false);
     this.front = null;
     this.coming = {}; // a new space -> { at, from: this.front then }
     this.pressed = null;
@@ -230,7 +232,7 @@ export default class Spaces extends View {
     // `git status` walks the whole tree, on another machine a process there:
     // only when its answer could have changed (see `due`).
     cx.timer.every(250, (cx) => this.checkNew(cx));
-    // "space-folders.next" and ".prev" in keys.json: the next space down the
+    // "spacebar.next" and ".prev" in keys.json: the next space down the
     // list as it shows, where Herdr's own space.next goes by its own order.
     this.seen = [];
     cx.spawn(async (cx) => {
@@ -261,8 +263,10 @@ export default class Spaces extends View {
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
     this.closed(sp);
     this.join(sp, now, this.adopt(sp, now));
-    const due = this.due(now, sp, panes());
+    const ps = panes();
+    const due = this.due(now, sp, ps);
     if (due.size) this.refreshGit(due, cx);
+    this.checkIcons(now, sp, ps, cx);
     if (sp.some((s) => !this.shown.has(s.id))) cx.notify();
   }
 
@@ -383,9 +387,44 @@ export default class Spaces extends View {
     });
   }
 
+  // Herdr's space menu items plus "Change icon…" (picker.js).
   menu(w) {
-    // A popup is as tall as its items; height is only the most.
-    openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: w.id } } });
+    openMenu(w.id);
+  }
+
+  // Looks for icons where a space is new, has moved, was picked for, or was
+  // last looked at long ago (from herdr-space-icons). One look at a time.
+  checkIcons(now, sp, ps, cx) {
+    if (this.iconsBusy) return;
+    const photos = shared(AVATARS_KEY) !== false;
+    const todo = [];
+    for (const s of sp) {
+      if (s.name === "~") continue;
+      const choice = choiceOf(s.id);
+      const key = JSON.stringify([s.name, where(s, ps), choice ?? null, photos]);
+      const last = this.iconLook[s.id];
+      if (!last || last.key !== key || now - last.at > RESCAN) todo.push({ s, key, choice, at: place(s, ps) });
+    }
+    const ids = new Set(sp.map((s) => s.id));
+    for (const id of Object.keys(this.iconLook)) if (!ids.has(id)) { delete this.iconLook[id]; delete this.icons[id]; }
+    if (!todo.length) return;
+    this.iconsBusy = true;
+    for (const { s, key } of todo) this.iconLook[s.id] = { key, at: now };
+    cx.spawn(async (cx) => {
+      let changed = false;
+      for (const { s, choice, at } of todo) {
+        let icon = null;
+        try { icon = await findIcon(s.name, at, s.machine ?? null, choice); }
+        catch { icon = this.icons[s.id] ?? null; } // the machine is away: keep what it showed
+        if (this.icons[s.id]?.rel !== icon?.rel) { this.icons[s.id] = icon; changed = true; }
+      }
+      this.iconsBusy = false;
+      if (changed) {
+        // Shared as herdr-space-icons does, so other mods (a picker) can draw them.
+        setShared("space.icons", Object.fromEntries(Object.entries(this.icons).filter(([, v]) => v?.rel).map(([id, v]) => [id, v.rel])));
+        cx.notify();
+      }
+    });
   }
 
   // ---- folders ----
@@ -396,7 +435,7 @@ export default class Spaces extends View {
     cx.spawn(async (cx) => {
       for (const m of names) {
         const read = await readFolders(m).catch(() => null), now = all()[key(m)];
-        if (read && (!now || read.at > now.at)) setShared("space-folders", { ...all(), [key(m)]: read });
+        if (read && (!now || read.at > now.at)) setShared(KEY, { ...all(), [key(m)]: read });
       }
       cx.notify();
     });
@@ -405,7 +444,7 @@ export default class Spaces extends View {
   // A new folder is only made when its dialog is saved; cancelled, nothing's left.
   newFolder(machine) {
     const id = `f${Date.now().toString(36)}`;
-    openOverlay({ mod: "space-folders", kind: "dialog", width: 460, props: { edit: id, machine, fresh: true } });
+    openOverlay({ mod: MOD, kind: "dialog", width: 460, props: { edit: id, machine, fresh: true } });
   }
 
   reorder(machine, from, to) {
@@ -442,12 +481,12 @@ export default class Spaces extends View {
   // on that machine, once Herdr has made it. Returns that space's id, also for
   // one made in no folder (a machine's +), so join leaves it alone.
   adopt(sp, now) {
-    const want = shared("space-folders.new");
+    const want = shared("spacebar.new");
     if (!want) return null;
     // In no folder, Herdr picks the machine (the one in front): any will do.
     const on = (s) => !want.id || (s.machine ?? null) === (want.machine ?? null);
     const before = new Set(want.before), fresh = sp.find((s) => !before.has(s.id) && on(s));
-    if (fresh || now > want.until) setShared("space-folders.new", null);
+    if (fresh || now > want.until) setShared("spacebar.new", null);
     if (!fresh) return null;
     const f = folders(want.machine);
     if (f.list.some((x) => x.id === want.id)) saveFolders(want.machine, { ...f, of: { ...f.of, [localId(fresh)]: want.id } });
@@ -590,7 +629,7 @@ export default class Spaces extends View {
         cx.notify();
       })
       .on_click(() => this.toggleFolder(machine, f.id))
-      .on_mouse_down("right", () => openOverlay({ mod: "space-folders", kind: "popup", width: 210, height: 160, props: { folderMenu: f.id, machine } }));
+      .on_mouse_down("right", () => openOverlay({ mod: MOD, kind: "popup", width: 210, height: 160, props: { folderMenu: f.id, machine } }));
     // Built like a space's avatar: a filled 18px tile in the folder's color, its mark in white.
     const icon = iconFor(f);
     const tile = icon ? picture(icon) : h_flex().size(18).flex_none().rounded(5).items_center().justify_center().bg(f.color ? (MARK[f.color] ?? f.color) : t.dim)
@@ -619,7 +658,7 @@ export default class Spaces extends View {
     return v_flex().id("folder-menu").size_full().p(5).gap(1).bg(t.popover).text_color(t.foreground).text_size(12.5)
       .child(h_flex().px(8).pt(6).pb(8).gap(6).items_center().children([null, ...Object.keys(MARK)].map(swatch)))
       .child(item("folder-space", "New space here", () => newSpaceIn(machine, id)))
-      .child(item("folder-edit", "Edit folder…", () => openOverlay({ mod: "space-folders", kind: "dialog", width: 460, props: { edit: id, machine } })))
+      .child(item("folder-edit", "Edit folder…", () => openOverlay({ mod: MOD, kind: "dialog", width: 460, props: { edit: id, machine } })))
       .child(item("folder-delete", "Delete folder", () => {
         const f = folders(machine);
         saveFolders(machine, { list: f.list.filter((x) => x.id !== id), of: Object.fromEntries(Object.entries(f.of).filter(([, v]) => v !== id)) });
@@ -781,7 +820,13 @@ export default class Spaces extends View {
     const colors = shared("space.colors") ?? {};
     const color = colors[w.id] ?? "ansi6";
     const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
-    const icon = iconOf(w.machine ?? null, folder);
+    // First that exists: picked, the project's file, the owner's photo, the folder's icon, the letter.
+    const shown = resolveIcon(this.icons[w.id] ?? null, iconOf(w.machine ?? null, folder));
+    const tile = shown.kind === "repo" || shown.kind === "manual" ? tileOf(w.id, t) : null;
+    const avatar = shown.kind === "avatar" ? image(shown.rel).size(18).flex_none().rounded(5)
+      : shown.kind === "folder" ? picture(shown.rel)
+      : shown.rel ? h_flex().size(18).flex_none().rounded(5).overflow_hidden().when(Boolean(tile), (b) => b.bg(tile)).items_center().justify_center().child(image(shown.rel).size(tile ? 14 : 18))
+      : h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?");
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
@@ -828,8 +873,7 @@ export default class Spaces extends View {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim)))
-          .when(!tree && Boolean(icon), el => el.child(picture(icon ?? "")))
-          .when(!tree && !icon, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?")))
+          .when(!tree, el => el.child(avatar))
           .child(div().flex_shrink(0).max_w(150).truncate().text_color(t.foreground).child(w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
       );
@@ -849,7 +893,8 @@ export default class Spaces extends View {
       .child(div().text_color(tone(t, w.status)).child(glyph(w.status)));
   }
 
-  render() {
+  render(cx) {
+    if (this.mode) return renderOverlay(this, cx);
     const t = theme();
     if (this.folderMenu) return this.folderMenuView(t);
     if (this.editing) return this.editView(t);

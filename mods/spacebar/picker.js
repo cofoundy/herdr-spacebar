@@ -1,17 +1,25 @@
 // The space's right-click menu (Herdr's items plus "Change icon…") and the icon
 // dialog. Both are this mod opened as an overlay: props { mode: "menu" | "icon", space }.
+//
+// Based on picker.js of sockiplastsmurfen/herdr-space-icons (Apache-2.0).
+// Changed: the mod's name and keys, choices made in herdr-space-icons are read
+// too, the dialog offers the remote owner's GitHub photo and turns photos off.
 
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, run, props, openOverlay, closeOverlay, theme, keys, exec, shared, setShared } from "herdr";
-import { listCandidates, materialize, chooseFile } from "./icons.js";
+import { listCandidates, materialize, chooseFile, ownerAvatar, remoteOwner, avatarsOn, AVATARS_KEY } from "./icons.js";
 
-const MOD = "spaces-icons";
-// What people picked, by space id: false for the letter, a path (on the space's machine) for a file.
-export const CHOICE = "spaces-icons.choice";
+const MOD = "spacebar";
+// What people picked, by space id: false for the letter, "github:<owner>" for
+// that photo, a path (on the space's machine) for a file. A space never picked
+// for here keeps what it had in herdr-space-icons (LEGACY).
+export const CHOICE = "spacebar.choice";
+const LEGACY = { "spacebar.choice": "spaces-icons.choice", "spacebar.tile": "spaces-icons.tile" };
+const read = (key) => ({ ...(shared(LEGACY[key]) ?? {}), ...(shared(key) ?? {}) });
 const MAX_SHOWN = 12;
 // The tile behind an icon, by space id: "none", a #hex, or a palette name. Default white.
-export const TILE = "spaces-icons.tile";
+export const TILE = "spacebar.tile";
 // Herdr's avatar colors (as in its spaces and picker mods), then the extra tile choices.
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 const TILES = ["none", "#ffffff", "#1f2329", ...Object.keys(MARK)];
@@ -23,7 +31,7 @@ function hex(c, t) {
 
 // The tile color to draw behind a space's icon, or null for none.
 export function tileOf(id, t) {
-  const c = (shared(TILE) ?? {})[id] ?? "#ffffff";
+  const c = read(TILE)[id] ?? "#ffffff";
   return c === "none" ? null : hex(c, t);
 }
 
@@ -31,15 +39,14 @@ function setIn(key, id, value) {
   setShared(key, { ...(shared(key) ?? {}), [id]: value });
 }
 
+// null in our own key means "Automatic" even where herdr-space-icons had a choice.
 export function choiceOf(id) {
-  return (shared(CHOICE) ?? {})[id];
+  const c = read(CHOICE)[id];
+  return c === null ? undefined : c;
 }
 
 function setChoice(id, value) {
-  const all = { ...(shared(CHOICE) ?? {}) };
-  if (value === undefined) delete all[id];
-  else all[id] = value;
-  setShared(CHOICE, all);
+  setShared(CHOICE, { ...(shared(CHOICE) ?? {}), [id]: value === undefined ? null : value });
 }
 
 export function openMenu(space) {
@@ -104,6 +111,12 @@ export function initOverlay(v, cx) {
         const { root, list } = await listCandidates(folder, s.machine ?? null);
         v.root = root;
         v.found = [];
+        // The remote owner's photo first, when photos are on.
+        const owner = root ? await remoteOwner(root, s.machine ?? null).catch(() => null) : null;
+        v.owner = owner;
+        const photo = owner ? await ownerAvatar(owner).catch(() => null) : null;
+        if (photo) v.found.push({ rel: photo, path: `github:${owner}`, name: `@${owner} (GitHub)`, round: true });
+        cx.notify();
         v.more = Math.max(0, list.length - MAX_SHOWN);
         for (const c of list.slice(0, MAX_SHOWN)) {
           const rel = await materialize(s.machine ?? null, c.path, c.stamp).catch(() => null);
@@ -126,7 +139,7 @@ function chooseItem(v, i) {
   const it = menuItems(v.spaceId, v.git)[i];
   if (!it) return;
   close();
-  if (it[1] === "icon") openOverlay({ mod: MOD, kind: "dialog", width: 470, height: 470, props: { mode: "icon", space: v.spaceId } });
+  if (it[1] === "icon") openOverlay({ mod: MOD, kind: "dialog", width: 470, height: 510, props: { mode: "icon", space: v.spaceId } });
   else if (it[1] === "worktree") openOverlay({ mod: "worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
   else run(it[1], it[2]);
 }
@@ -187,12 +200,12 @@ function renderIcon(v, t, cx) {
   const s = spaces().find((x) => x.id === v.spaceId);
   if (!s) return div().p(16).child("This space is gone.");
   const chosen = choiceOf(s.id);
-  const current = chosen === false ? "Letter" : typeof chosen === "string" ? chosen.split("/").pop() : "Automatic";
+  const current = chosen === false ? "Letter" : typeof chosen === "string" ? (chosen.startsWith("github:") ? `@${chosen.slice(7)}` : chosen.split("/").pop()) : "Automatic";
   const pick = (value) => { setChoice(s.id, value); close(); };
   const tile = tileOf(s.id, t);
   // The color row follows what the sidebar shows: the tile behind an icon, else the letter's color.
   const showsIcon = chosen !== false && Boolean((shared("space.icons") ?? {})[s.id]);
-  const colorNow = showsIcon ? ((shared(TILE) ?? {})[s.id] ?? "#ffffff") : ((shared("space.colors") ?? {})[s.id] ?? "ansi6");
+  const colorNow = showsIcon ? (read(TILE)[s.id] ?? "#ffffff") : ((shared("space.colors") ?? {})[s.id] ?? "ansi6");
   const swatch = (c, i) => div()
     .id(`sis-${i}`)
     .size(22)
@@ -225,8 +238,18 @@ function renderIcon(v, t, cx) {
           .hover((st) => st.bg(t.hover))
           .tooltip(c.name)
           .on_click(() => pick(c.path))
-          .child(h_flex().size(40).rounded(8).overflow_hidden().when(Boolean(tile), (b) => b.bg(tile)).items_center().justify_center().child(image(c.rel).size(tile ? 32 : 40)))
+          .child(c.round
+            ? image(c.rel).size(40).rounded(8)
+            : h_flex().size(40).rounded(8).overflow_hidden().when(Boolean(tile), (b) => b.bg(tile)).items_center().justify_center().child(image(c.rel).size(tile ? 32 : 40)))
           .child(div().w_full().text_size(10.5).text_color(t.muted).truncate().child(c.name.split("/").pop()))));
+  // The one setting that reaches the network: photos of GitHub owners.
+  const photos = avatarsOn();
+  const photosRow = h_flex().id("sib-photos").gap(8).items_center().cursor_pointer().text_color(t.muted)
+    .on_click((_e, cx) => { setShared(AVATARS_KEY, !photos); cx.notify(); })
+    .child(h_flex().size(16).flex_none().rounded(4).border_1().items_center().justify_center()
+      .border_color(photos ? t.solid : t.input).bg(photos ? t.solid : t.background)
+      .when(photos, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(11).text_color(t.solid_foreground))))
+    .child(div().child("Use the GitHub photo of a repo's owner (downloads it once)"));
   return v_flex()
     .id("spaces-icons-picker")
     .track_focus(v.handle)
@@ -244,6 +267,7 @@ function renderIcon(v, t, cx) {
     .child(v_flex().flex_1().min_h(0).id("sic-scroll").overflow_y_scroll().child(grid)
       .when(Boolean(v.more), (el) => el.child(div().pt(8).text_size(11).text_color(t.dim).child(`${v.more} more not shown. Use Choose file… for them.`))))
     .child(colors)
+    .child(photosRow)
     .child(h_flex().gap(8).items_center()
       .child(button("sib-auto", "Automatic", t, () => pick(undefined), chosen === undefined))
       .child(button("sib-letter", "Letter", t, () => pick(false), chosen === false))

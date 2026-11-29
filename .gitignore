@@ -1,0 +1,7 @@
+.DS_Store
+node_modules/
+# Written by Herdr into a mod folder once it runs there; not ours to ship.
+mods/*/jsconfig.json
+mods/*/gpui-kit.d.ts
+mods/*/herdr.d.ts
+mods/*/icons.json

@@ -1,0 +1,65 @@
+herdr-spacebar
+Copyright 2026 Cofoundy SAC
+
+This mod joins two Herdr mods into one, and both started as a copy of the
+"spaces" mod that ships with Herdr. Their copyrights and licenses are kept
+here, as their licenses ask.
+
+-------------------------------------------------------------------------------
+1. Herdr (https://github.com/herdrdev/herdr-app), Apache License 2.0
+
+mods/spacebar/main.js began as Herdr's "spaces" mod. Herdr's code keeps the
+Apache License 2.0 (LICENSE in this repository).
+
+-------------------------------------------------------------------------------
+2. herdr-space-folders (https://github.com/jankeesvw/herdr-space-folders), MIT
+
+Taken: mods/space-folders/main.js at the feat/folder-icon branch of
+A-PachecoT/herdr-space-folders (commit aa08d4b: folder icons with a dark-mode
+version), which is now mods/spacebar/main.js; the folder-rule helpers moved to
+mods/spacebar/lib.js; the layout and keys.json shape.
+Changed: the mod's name and shared-state keys, the space's menu and the icon
+of each space (see 3), the folder file is read and written as before.
+
+MIT License
+
+Copyright (c) 2026 Jankees van Woezik
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+3. herdr-space-icons (https://github.com/sockiplastsmurfen/herdr-space-icons),
+   Apache License 2.0
+
+Space icons for Herdr
+Copyright 2026 sockiplastsmurfen
+
+This product includes software from Herdr (https://github.com/herdrdev/herdr-app),
+licensed under the Apache License, Version 2.0.
+
+mods/spaces-icons/main.js is a modified copy of Herdr's "spaces" mod (version 0.1.16).
+Changes: project icons are looked up for each space (mods/spaces-icons/icons.js) and
+drawn in place of the colored letter avatar; the found icons are shared as "space.icons".
+
+Taken: mods/spaces-icons/icons.js and picker.js (commit 1084a30), now
+mods/spacebar/icons.js and picker.js; the icon look-up in main.js.
+Changed: the `.herdr/icon.svg` convention is looked at first; the GitHub
+photo of a repo's owner is used when the project has no icon; results say
+where they came from; the dialog offers that photo and turns photos off;
+choices and icons.json from herdr-space-icons are still read.

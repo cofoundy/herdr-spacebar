@@ -1,0 +1,10 @@
+{
+  "name": "herdr-spacebar",
+  "private": true,
+  "type": "module",
+  "description": "Folders and project icons for the Herdr spaces sidebar: one mod that owns the spaces block.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

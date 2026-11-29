@@ -1,17 +1,32 @@
-// Space icons: looks for a favicon, app icon or logo in each space's project
-// (its git top, else its folder) and keeps a copy under the app home, where
-// image() can draw it. Spaces without one keep their letter and color.
+// Space icons: what each space shows where Herdr draws its letter. In order
+// (see resolveIcon in lib.js): what the person picked, a file in the project
+// (`.herdr/icon.svg` first, then favicons, app icons and logos), the GitHub
+// photo of the remote's owner, then the folder's icon or the letter. Every
+// image is copied under the app home, where image() can draw it.
 //
-// Overrides, by space name, in mods/spaces-icons/icons.json:
+// Overrides, by space name, in mods/spacebar/icons.json:
 //   { "my-shop": "web/themes/custom/shop/logo.svg", "dotfiles": false }
 // A path is relative to the project (or absolute); false keeps the letter.
+//
+// Based on icons.js of sockiplastsmurfen/herdr-space-icons (Apache-2.0).
+// Changed: the `.herdr/icon.*` convention, the owner's GitHub photo, results
+// say where they came from, the folder lives under data/spacebar.
 
-import { exec, appHome, readTextFile } from "herdr";
+import { exec, appHome, readTextFile, shared } from "herdr";
+import { score, squarish, hash, githubOwner } from "./lib.js";
 
-const DIR = "data/spaces-icons";
+const DIR = "data/spacebar";
 const MAX_BYTES = 512 * 1024;
 // Looked at again this often, so a new or changed favicon shows up.
 export const RESCAN = 10 * 60 * 1000;
+// The one network call: a remote owner's photo, fetched once, kept here.
+const AVATARS = `${DIR}/avatars`;
+const AVATAR_TIMEOUT = 5;
+// An owner without a photo (or no network then) is asked again after this.
+const AVATAR_RETRY = 7 * 24 * 60 * 60 * 1000;
+// Off when the layout block says { "avatars": false } or the icon dialog turned it off.
+export const AVATARS_KEY = "spacebar.avatars";
+export const avatarsOn = () => shared(AVATARS_KEY) !== false;
 
 // Prints the project's root on the first line, then "mtime size path" for each
 // candidate in the usual web roots and custom themes. No deep search: bounded,
@@ -21,7 +36,7 @@ root=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || root=$1
 [ -n "$root" ] && [ "$root" != "$HOME" ] && [ "$root" != / ] || exit 0
 cd "$root" 2>/dev/null || exit 0
 printf '%s\\n' "$root"
-for d in . web public wwwroot docroot html static assets assets/icons assets/images assets/img images img \\
+for d in .herdr . web public wwwroot docroot html static assets assets/icons assets/images assets/img images img \\
   src/assets src/public app app/public src/app resources/public \\
   web/themes/custom/* wwwroot/themes/custom/* docroot/themes/custom/* \\
   web/themes/custom/*/favicon web/themes/custom/*/images wwwroot/themes/custom/*/favicon \\
@@ -54,50 +69,19 @@ async function aspect(rel) {
   const w = /pixelWidth: (\d+)/.exec(r.stdout)?.[1], h = /pixelHeight: (\d+)/.exec(r.stdout)?.[1];
   return w && h && Number(h) > 0 ? Number(w) / Number(h) : null;
 }
-// A wide logo is unreadable at 18 px: the letter says more.
-const squarish = (ratio) => ratio === null || (ratio >= 0.67 && ratio <= 1.5);
-
-// Square, larger and made for small sizes first; a theme's logo last (often wide).
-function score(path) {
-  const name = path.split("/").pop().toLowerCase();
-  let s;
-  if (name === "favicon.svg" || name === "icon.svg") s = 100;
-  else if (name.startsWith("apple-touch-icon") || name.startsWith("apple-icon")) s = 90;
-  else if (name.startsWith("android-chrome-")) s = 88;
-  else if (/^favicon.*\.svg$/.test(name)) s = 86;
-  else if (/^favicon-(96|128|192|256)/.test(name)) s = 85;
-  else if (name === "icon.png") s = 82;
-  else if (/^favicon-32/.test(name)) s = 80;
-  else if (name === "favicon.png") s = 78;
-  else if (name === "favicon.ico") s = 70;
-  else if (/^favicon/.test(name)) s = 60;
-  else if (name === "logo.svg") s = 40;
-  else if (name === "logo.png") s = 35;
-  else return -1;
-  // The site's own web root beats a theme's copy; deeper is less likely the site's.
-  if (/\/themes\//.test(path)) s -= 5;
-  return s - path.split("/").length * 0.1;
-}
-
-function hash(text) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
-}
 
 let overrides = null;
 let overridesAt = 0;
 async function readOverrides() {
   if (overrides && Date.now() - overridesAt < 5000) return overrides;
   overridesAt = Date.now();
-  try {
-    const text = await readTextFile(`${appHome()}/mods/spaces-icons/icons.json`);
-    overrides = text ? JSON.parse(text) : {};
-  } catch {
-    overrides = {};
+  overrides = {};
+  // Ours, then herdr-space-icons' file for people coming from it: ours wins.
+  for (const file of ["mods/spaces-icons/icons.json", "mods/spacebar/icons.json"]) {
+    try {
+      const text = await readTextFile(`${appHome()}/${file}`);
+      if (text) overrides = { ...overrides, ...JSON.parse(text) };
+    } catch {}
   }
   return overrides;
 }
@@ -160,14 +144,82 @@ export async function useFile(on, path) {
   return stamp ? materialize(on, path, stamp) : null;
 }
 
-// The icon for a space at `folder` on machine `on`: a path under the app home,
-// or null for the letter and color. `choice`: what the person picked in the
-// space's menu (false: the letter, a path: that file), else icons.json, else the best found.
+// ---- the owner's photo ----
+
+// The GitHub owner of the project's remote (origin, else the first one), read
+// on the space's machine; null when there is none or it isn't GitHub.
+export async function remoteOwner(folder, on) {
+  if (!folder) return null;
+  const names = await exec("git", ["remote"], { cwd: folder, on }).catch(() => null);
+  if (!names || names.code !== 0) return null;
+  const list = names.stdout.split("\n").map((s) => s.trim()).filter(Boolean);
+  const remote = list.includes("origin") ? "origin" : list[0];
+  if (!remote) return null;
+  // ls-remote --get-url applies url.<base>.insteadOf, as git itself would.
+  const url = await exec("git", ["ls-remote", "--get-url", remote], { cwd: folder, on }).catch(() => null);
+  return url && url.code === 0 ? githubOwner(url.stdout) : null;
+}
+
+// One download per owner at a time, shared by every space of that owner.
+const fetching = new Map();
+
+// The owner's photo under the app home (png or jpg, as GitHub sends it), or
+// null. Fetched once with curl (5 s timeout) and kept: delete
+// data/spacebar/avatars/ to fetch them again. A miss is remembered for a week.
+export function ownerAvatar(owner) {
+  if (!owner || !/^[a-z\d-]{1,39}$/i.test(owner) || !avatarsOn()) return Promise.resolve(null);
+  if (!fetching.has(owner)) {
+    fetching.set(owner, fetchAvatar(owner).finally(() => fetching.delete(owner)));
+  }
+  return fetching.get(owner);
+}
+
+const AVATAR = `
+dir=$1; owner=$2; retry=$3; timeout=$4
+for ext in png jpg; do [ -s "$dir/$owner.$ext" ] && { printf '%s' "$owner.$ext"; exit 0; }; done
+miss="$dir/$owner.miss"
+if [ -f "$miss" ]; then
+  then_=$(cat "$miss" 2>/dev/null || echo 0)
+  now=$(date +%s)
+  [ $((now - then_)) -lt "$retry" ] && exit 0
+fi
+mkdir -p "$dir" || exit 0
+tmp="$dir/.$owner.$$"
+if curl -fsSL --max-time "$timeout" --max-filesize 1048576 -o "$tmp" "https://github.com/$owner.png?size=96"; then
+  magic=$(head -c 4 "$tmp" | od -An -tx1 | tr -d ' \\n')
+  case "$magic" in
+    89504e47) ext=png ;;
+    ffd8ff*) ext=jpg ;;
+    *) ext= ;;
+  esac
+  if [ -n "$ext" ]; then mv "$tmp" "$dir/$owner.$ext" && rm -f "$miss" && printf '%s' "$owner.$ext"; exit 0; fi
+fi
+rm -f "$tmp"
+date +%s > "$miss"
+`;
+
+async function fetchAvatar(owner) {
+  const r = await exec("sh", ["-c", AVATAR, "sh", `${appHome()}/${AVATARS}`, owner, String(AVATAR_RETRY / 1000), String(AVATAR_TIMEOUT)],
+    { timeout: (AVATAR_TIMEOUT + 5) * 1000 }).catch(() => null);
+  const name = r?.code === 0 ? r.stdout.trim() : "";
+  return name ? `${AVATARS}/${name}` : null;
+}
+
+// ---- what a space shows ----
+
+// The icon for a space at `folder` on machine `on`: { rel, kind } with rel a
+// path under the app home and kind "manual" | "repo" | "avatar", or null for
+// what's next (the folder's icon or the letter). `choice`: what the person
+// picked in the space's menu (false: the letter, "github:<owner>": that photo,
+// a path: that file), else icons.json, else the best file found, else the photo.
 export async function findIcon(name, folder, on, choice) {
   if (choice === false) return null;
-  if (typeof choice === "string" && choice) {
+  if (typeof choice === "string" && choice.startsWith("github:")) {
+    const rel = await ownerAvatar(choice.slice(7));
+    if (rel) return { rel, kind: "manual" };
+  } else if (typeof choice === "string" && choice) {
     const rel = await useFile(on, choice);
-    if (rel) return rel;
+    if (rel) return { rel, kind: "manual" };
   }
   if (!folder) return null;
   const o = (await readOverrides())[name];
@@ -176,13 +228,15 @@ export async function findIcon(name, folder, on, choice) {
   if (!root) return null;
   if (typeof o === "string" && o) {
     const rel = await useFile(on, o.startsWith("/") ? o : `${root}/${o}`);
-    if (rel) return rel;
+    if (rel) return { rel, kind: "manual" };
   }
   for (const c of list.slice(0, 4)) {
     const rel = await materialize(on, c.path, c.stamp);
-    if (rel && squarish(await aspect(rel))) return rel;
+    // The convention file is the project's own say: drawn whatever its shape.
+    if (rel && (c.rel.startsWith(".herdr/") || squarish(await aspect(rel)))) return { rel, kind: "repo" };
   }
-  return null;
+  const rel = await ownerAvatar(await remoteOwner(root, on));
+  return rel ? { rel, kind: "avatar" } : null;
 }
 
 // The system's file dialog for an image, on this Mac, starting in `folder`.
