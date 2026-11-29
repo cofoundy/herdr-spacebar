@@ -1,17 +1,20 @@
-# Demo story — herdr-spacebar (≈26 s, captions, no voiceover)
+# Demo story
 
-Takes are real `herdr-app shot` frames of the sidebar with the demo fixture
-(`scripts/demo.sh up`), cropped to the spaces block. The pointer is drawn.
-Captions are the words; it works muted.
+About 31 s, 1920×1080, captions only (no voice). Every frame of the sidebar is a real
+`herdr-app shot` of the fixture in `scripts/demo.sh`; the motion is HyperFrames.
 
-| # | Time | What you see | Caption |
-|---|------|--------------|---------|
-| 1 | 0–4 s | The spaces list, every space a colored letter (take `letters`). A slow push-in. | **Every space is a letter.** |
-| 2 | 4–5 s | Hold, the letters dim slightly. | **Which one was the web app?** |
-| 3 | 5–9 s | Music enters on the cut. The icons replace the letters row by row (take `icons`). | **herdr-spacebar gives each one its face.** |
-| 4 | 9–15 s | Three callouts, one per row, 1.5 s apart: `atlas-web` ← "`.herdr/icon.svg` in the repo", `hello` ← "its GitHub owner's photo", `notes` ← "nothing found: the letter stays". | (callouts carry the words) |
-| 5 | 15–19 s | The drawn pointer clicks the folder's chevron: the folder folds (take `folded`), then opens again. | **Folders keep them together.** |
-| 6 | 19–22 s | Dark to light crossfade (take `light`). | **Light and dark.** |
-| 7 | 22–26 s | End card: name, one line, install line, credits to the two upstream mods. | **herdr-spacebar** · Folders + project icons for the Herdr spaces list · `github.com/cofoundy/herdr-spacebar` |
+| # | Time | On screen | Caption |
+|---|------|-----------|---------|
+| 1 | 0–3 | Herdr's own list: ten spaces, ten colored letters | Ten projects. Ten letters. |
+| 2 | 3–6 | Two rows marked: bakery-shop and blog, both "B" | Which B is the bakery's shop? |
+| 3 | 6–10 | Icons and folders sweep in top to bottom; color comes up behind | herdr-spacebar gives every project its face. And puts them in folders. |
+| 4 | 10–14 | Spotlight on "Acme Inc" | Your company: one mark on every repo. Repos with no icon of their own wear the company's. |
+| 5 | 14–18 | Spotlight on "Freelance" | Your clients: each client, its own logo. Found in the repo: its favicon or `.herdr/icon.svg`. |
+| 6 | 18–22 | Spotlight on "Personal" | Your own things: blog, garden, dotfiles. No icon? The GitHub photo of its owner. Nothing at all? The letter. |
+| 7 | 22–24.5 | Freelance and Personal folded | Fold what you're not working on. |
+| 8 | 24.5–27 | The same sidebar in a light theme | Light and dark. |
+| 9 | 27–31 | End card: the icons, the name, the repo | herdr-spacebar · Folders and project icons for Herdr · github.com/cofoundy/herdr-spacebar |
 
-Music: a calm bed that opens up at 5 s (beat 3), fades out over the end card.
+The point to land: Herdr's list tells projects apart by a letter and a color, which stops
+working at ten. The mod adds what each repo already has (its favicon, its owner's photo) and
+the folders a company, freelance clients and personal projects fall into.

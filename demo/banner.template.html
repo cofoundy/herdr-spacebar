@@ -4,30 +4,49 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=1280, height=640" />
     <title>herdr-spacebar banner</title>
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400&display=block" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;650;700&family=Geist+Mono:wght@400;500&display=block" rel="stylesheet" />
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { width: 1280px; height: 640px; overflow: hidden; background: __GROUND__; }
       #root { position: relative; width: 1280px; height: 640px; overflow: hidden; font-family: "Geist", Arial, sans-serif; color: __INK__; }
-      #bg { position: absolute; inset: 0; background: __BG__; }
-      #copy { position: absolute; left: 80px; top: 0; width: 560px; height: 640px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
-      h1 { font-size: 66px; font-weight: 700; letter-spacing: -0.05em; }
-      p { font-size: 28px; line-height: 1.3; color: __MUTED__; letter-spacing: -0.015em; }
-      .order { font-family: "Geist Mono", Menlo, monospace; font-size: 19px; color: __ACCENT__; margin-top: 8px; }
-      #panel { position: absolute; left: 650px; top: 135px; width: 560px; height: 370px; border-radius: 18px; overflow: hidden;
-        border: 1px solid __BORDER__; box-shadow: __SHADOW__; }
-      #panel img { display: block; width: 560px; height: 370px; }
+      .blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: __BLOB__; }
+      #copy { position: absolute; left: 64px; top: 0; width: 560px; height: 640px; display: flex; flex-direction: column; justify-content: center; }
+      .name { font-family: "Geist Mono", monospace; font-size: 22px; font-weight: 500; color: __ACCENT__; margin-bottom: 18px; }
+      h1 { font-size: 64px; line-height: 1.02; font-weight: 700; letter-spacing: -0.045em; }
+      p { margin-top: 20px; font-size: 24px; line-height: 1.35; color: __MUTED__; letter-spacing: -0.01em; max-width: 520px; }
+      .uses { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
+      .use { display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 500; }
+      .use .ic { display: flex; gap: 6px; }
+      .use img { width: 34px; height: 34px; border-radius: 9px; }
+      .use span { color: __MUTED__; font-weight: 400; }
+      .panel { position: absolute; border-radius: 16px; overflow: hidden; border: 1px solid __BORDER__; }
+      .panel img { display: block; width: 100%; height: 100%; }
+      #before { left: 640px; top: 120px; width: 224px; height: 406px; opacity: __BEFORE__; transform: rotate(-4deg); box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+      #after { left: 900px; top: 46px; width: 302px; height: 548px; box-shadow: __SHADOW__; }
+      .tag { position: absolute; font-family: "Geist Mono", monospace; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: __MUTED__; }
+      #arrow { position: absolute; left: 860px; top: 300px; width: 48px; height: 40px; }
     </style>
   </head>
   <body>
     <div id="root" data-composition-id="banner" data-width="1280" data-height="640" data-duration="1" data-no-timeline>
-      <div id="bg"></div>
+      <div class="blob" style="left: 880px; top: 20px; width: 300px; height: 240px; background: #f59e0b"></div>
+      <div class="blob" style="left: 1000px; top: 260px; width: 280px; height: 220px; background: #7c3aed"></div>
+      <div class="blob" style="left: 860px; top: 420px; width: 300px; height: 220px; background: #e11d48"></div>
       <div id="copy">
-        <h1>herdr-spacebar</h1>
-        <p>Folders and project icons for the Herdr spaces list.</p>
-        <div class="order">picked › .herdr/icon.svg › org photo › letter</div>
+        <div class="name">herdr-spacebar</div>
+        <h1>Know every space at a glance.</h1>
+        <p>Folders and real project icons for the Herdr sidebar, found in each repo by themselves.</p>
+        <div class="uses">
+          <div class="use"><div class="ic"><img src="assets/icons/__ACME__.svg" alt="" /></div>Your company <span>· its mark on every repo</span></div>
+          <div class="use"><div class="ic"><img src="assets/icons/bakery.svg" alt="" /><img src="assets/icons/dental.svg" alt="" /><img src="assets/icons/yoga.svg" alt="" /></div>Your clients <span>· each one's logo</span></div>
+          <div class="use"><div class="ic"><img src="assets/icons/blog.svg" alt="" /><img src="assets/icons/garden.svg" alt="" /></div>Your own things <span>· blog, garden, dotfiles</span></div>
+        </div>
       </div>
-      <div id="panel"><img src="assets/take.png" alt="" /></div>
+      <div class="tag" style="left: 668px; top: 538px">before</div>
+      <div class="tag" style="left: 1030px; top: 604px">after</div>
+      <div id="before" class="panel"><img src="assets/before.png" alt="" /></div>
+      <svg id="arrow" viewBox="0 0 48 40"><path d="M4 20 H40 M28 8 L40 20 L28 32" fill="none" stroke="__ACCENT__" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      <div id="after" class="panel"><img src="assets/take.png" alt="" /></div>
     </div>
   </body>
 </html>

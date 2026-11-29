@@ -1,12 +1,12 @@
 # Demo media: how it was made and how to make it again
 
 - `story.md`: the beats and the captions (the words of the video).
-- `scripts/demo.sh up|down <empty folder>`: the demo fixture (three projects, one "Example" folder).
-- Takes: `herdr-app shot` of the window while the fixture is up, cropped to the spaces block
-  (`magick <shot> -crop 560x370+0+110`, 2x pixels). Four takes: `letters` (put
-  `{"atlas-web": false, "hello": false}` in `mods/spacebar/icons.json`), `icons`, `folded`
-  (fold "Example"; keep only the top 145 px and pad with the panel color so nothing below shows),
-  `light` (a layout clone with `"theme": "paper"`).
+- `scripts/demo.sh up|loose|down <empty folder>`: the demo fixture (ten projects in three folders: a company, freelance clients, personal). `loose` takes the folders out and shows letters, for the "before" take.
+- Takes: `herdr-app shot` of the window in a layout clone whose spaces block has the sidebar's
+  whole height, cropped to the spaces block (`magick <shot> -crop 560x1015+0+110`, 2x pixels).
+  Four takes: `before` (`demo.sh loose`; the header and the ten rows spliced, the folders of the
+  machine left out), `after`, `folded` (fold Freelance and Personal; crop above whatever follows
+  and pad with the panel color), `light` (the clone with `"theme": "paper"`).
 - `demo/video/`: the HyperFrames composition (`index.html`, takes in `assets/`). The pointer is drawn.
   `npx hyperframes check`, then `npx hyperframes render -o renders/spacebar-demo.mp4`.
   Set `HYPERFRAMES_NO_TELEMETRY=1` to keep the CLI from reporting usage.

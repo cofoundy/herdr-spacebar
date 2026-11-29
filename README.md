@@ -9,12 +9,14 @@ Folders and project icons for the spaces list of the [Herdr](https://herdr.dev) 
 
 <!-- VIDEO: drop demo/video/renders/spacebar-demo.mp4 into GitHub's editor here; it becomes a user-attachments URL. -->
 
+![A sidebar of ten lettered spaces turns into three folders, Acme Inc, Freelance and Personal, each project with its own icon](assets/demo.gif)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/sidebar-dark.png">
-  <img alt="The spaces sidebar with a folder and three spaces: one with its repo's icon, one with its GitHub owner's photo, one with its letter" src="assets/sidebar-light.png" width="420">
+  <img alt="The spaces sidebar with three folders, a company, freelance clients and personal projects, each space with its own icon" src="assets/sidebar-light.png" width="420">
 </picture>
 
-With thirty spaces open, a column of colored letters stops telling you anything. herdr-spacebar gives each space the face of its project and puts the spaces in folders you can fold away.
+With ten spaces open, a column of colored letters stops telling you anything: is that "B" the bakery's shop or your blog? herdr-spacebar gives each space the face of its project and puts the spaces in folders you can fold away.
 
 ## What you get
 

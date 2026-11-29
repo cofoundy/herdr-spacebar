@@ -9,3 +9,4 @@ mods/*/icons.json
 demo/*/.hyperframes/
 demo/*/renders/
 demo/*/node_modules/
+demo/*/.impeccable/
