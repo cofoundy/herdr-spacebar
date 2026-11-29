@@ -7,6 +7,8 @@
 
 Folders and project icons for the spaces list of the [Herdr](https://herdr.dev) desktop app, in one mod.
 
+<sub>Built by <a href="https://cofoundy.dev/?utm_source=github&utm_medium=readme&utm_campaign=herdr-spacebar">Cofoundy</a>, the agency that open-sources its own tools.</sub>
+
 <!-- VIDEO: drop demo/video/renders/spacebar-demo.mp4 into GitHub's editor here; it becomes a user-attachments URL. -->
 
 ![A sidebar of ten lettered spaces turns into three folders, Acme Inc, Freelance and Personal, each project with its own icon](assets/demo.gif)
@@ -105,4 +107,4 @@ both built on Herdr's own spaces mod (Apache-2.0). See [NOTICE](NOTICE).
 
 ## License
 
-Apache License 2.0 (`LICENSE`), with the notices in `NOTICE`. Made by [Cofoundy](https://cofoundy.dev).
+Apache License 2.0 (`LICENSE`), with the notices in `NOTICE`. Made by [Cofoundy](https://cofoundy.dev/?utm_source=github&utm_medium=readme&utm_campaign=herdr-spacebar).

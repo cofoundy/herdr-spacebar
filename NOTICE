@@ -63,3 +63,13 @@ Changed: the `.herdr/icon.svg` convention is looked at first; the GitHub
 photo of a repo's owner is used when the project has no icon; results say
 where they came from; the dialog offers that photo and turns photos off;
 choices and icons.json from herdr-space-icons are still read.
+
+-------------------------------------------------------------------------------
+
+Demo video music (demo/video/assets/music/, heard only in the rendered demo video)
+
+"Chill Lofi Melody Loop 95 BPM" by holizna
+https://freesound.org/people/holizna/sounds/629147/
+License: Creative Commons 0 (public domain dedication),
+http://creativecommons.org/publicdomain/zero/1.0/
+License read on the source page on 2026-11-28. Credit is not required; given here anyway.
