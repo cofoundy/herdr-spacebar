@@ -13,7 +13,8 @@ herdr-spacebar puts each project's own icon in the [Herdr](https://herdr.dev) si
 
 <!-- VIDEO -->
 
-![A sidebar of ten lettered spaces turns into three folders, Acme Inc, Freelance and Personal, each project with its own icon](assets/demo.gif)
+https://github.com/user-attachments/assets/702e4f53-403a-4113-a305-f82cf8f6650d
+
 
 ## Made for
 
