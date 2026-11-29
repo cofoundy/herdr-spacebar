@@ -66,9 +66,11 @@
   </head>
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="31" data-width="1920" data-height="1080">
-      <!-- Music: "Chill Lofi Melody Loop 95 BPM" by holizna, CC0 (https://freesound.org/people/holizna/sounds/629147/). Enters with the product. -->
-      <audio id="bed" src="assets/music/holizna-chill-lofi-melody-loop-95bpm.mp3" data-start="6.2" data-duration="24.8" data-media-start="0" data-track-index="2"
-        data-automation='{"version":1,"lanes":[{"target":"volume","points":[{"t":0,"v":0},{"t":1.2,"v":0.5,"curve":-0.3},{"t":20.6,"v":0.5},{"t":21.2,"v":0.6},{"t":22.6,"v":0.6},{"t":24.8,"v":0,"curve":0.3}]}]}'></audio>
+      <!-- Music: "Chill Lofi Melody Loop 95 BPM" by holizna, CC0 (https://freesound.org/people/holizna/sounds/629147/).
+           Muffled and low from frame 0 (suspense), it opens up as the icons sweep in at 6.4 s. -->
+      <audio id="bed" src="assets/music/holizna-chill-lofi-melody-loop-95bpm.mp3" data-start="0" data-duration="31" data-media-start="0" data-track-index="2"
+        data-fx-chain="{&quot;version&quot;:1,&quot;nodes&quot;:[{&quot;type&quot;:&quot;lowpass&quot;,&quot;id&quot;:&quot;n1&quot;,&quot;label&quot;:&quot;Muffle until the reveal&quot;,&quot;params&quot;:{&quot;frequency&quot;:350,&quot;q&quot;:1.4,&quot;poles&quot;:&quot;2&quot;}}]}"
+        data-automation="{&quot;version&quot;:1,&quot;lanes&quot;:[{&quot;target&quot;:&quot;volume&quot;,&quot;points&quot;:[{&quot;t&quot;:0,&quot;v&quot;:0},{&quot;t&quot;:0.8,&quot;v&quot;:0.34},{&quot;t&quot;:6.2,&quot;v&quot;:0.4},{&quot;t&quot;:6.5,&quot;v&quot;:0.55},{&quot;t&quot;:26.8,&quot;v&quot;:0.55},{&quot;t&quot;:27.2,&quot;v&quot;:0.62},{&quot;t&quot;:28.8,&quot;v&quot;:0.62},{&quot;t&quot;:31,&quot;v&quot;:0,&quot;curve&quot;:0.3}]},{&quot;target&quot;:&quot;fx.n1.frequency&quot;,&quot;points&quot;:[{&quot;t&quot;:0,&quot;v&quot;:350},{&quot;t&quot;:5.9,&quot;v&quot;:900,&quot;curve&quot;:0.6},{&quot;t&quot;:6.5,&quot;v&quot;:20000,&quot;curve&quot;:-0.4}]},{&quot;target&quot;:&quot;fx.n1.q&quot;,&quot;points&quot;:[{&quot;t&quot;:0,&quot;v&quot;:1.4},{&quot;t&quot;:5.9,&quot;v&quot;:2.2},{&quot;t&quot;:6.5,&quot;v&quot;:0.707}]}]}"></audio>
       <div id="stage" class="clip" data-start="0" data-duration="31">
         <div id="lightbg"></div>
         <div id="b1" class="blob"></div><div id="b2" class="blob"></div><div id="b3" class="blob"></div><div id="b4" class="blob"></div>

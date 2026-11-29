@@ -26,6 +26,7 @@
 
 "Chill Lofi Melody Loop 95 BPM" by holizna, https://freesound.org/people/holizna/sounds/629147/,
 Creative Commons 0 (license read on that page on 2026-11-28; also in NOTICE). Found through the
-Openverse API (`license=cc0`), no account; the page's HQ preview is the file used. It enters with
-the product at 6.2 s: a 1.2 s fade in to 0.5, a lift to 0.6 under the end card, a 2.2 s fade out
-(`data-automation` volume lane on the `<audio>`). About -17 LUFS where it plays.
+Openverse API (`license=cc0`), no account; the page's HQ preview is the file used. It plays from frame 0
+behind a lowpass at 350 Hz that creeps to 900 Hz (suspense) and opens to full range as the icons
+sweep in at 6.4 s, with a lift under the end card and a 2.2 s fade out (`data-fx-chain` +
+`data-automation` on the `<audio>`). About -19 LUFS muffled, -16 LUFS open.

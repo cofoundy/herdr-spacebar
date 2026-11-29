@@ -5,36 +5,25 @@
 
 # herdr-spacebar
 
-Folders and project icons for the spaces list of the [Herdr](https://herdr.dev) desktop app, in one mod.
+**Ten spaces open, ten colored letters. Which "B" was the client's shop?**
+
+herdr-spacebar puts each project's own icon in the [Herdr](https://herdr.dev) sidebar and lets you file spaces into folders. It finds the icons in your repos by itself.
 
 <sub>Built by <a href="https://cofoundy.dev/?utm_source=github&utm_medium=readme&utm_campaign=herdr-spacebar">Cofoundy</a>, the agency that open-sources its own tools.</sub>
 
-<!-- VIDEO: drop demo/video/renders/spacebar-demo.mp4 into GitHub's editor here; it becomes a user-attachments URL. -->
+<!-- VIDEO -->
 
 ![A sidebar of ten lettered spaces turns into three folders, Acme Inc, Freelance and Personal, each project with its own icon](assets/demo.gif)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/sidebar-dark.png">
-  <img alt="The spaces sidebar with three folders, a company, freelance clients and personal projects, each space with its own icon" src="assets/sidebar-light.png" width="420">
-</picture>
+## Made for
 
-With ten spaces open, a column of colored letters stops telling you anything: is that "B" the bakery's shop or your blog? herdr-spacebar gives each space the face of its project and puts the spaces in folders you can fold away.
+🏢 **Your company.** Give the company folder its logo. Every repo in it without an icon of its own wears it.
 
-## What you get
+🤝 **Your clients.** Each client's repo shows the client's own favicon. You set nothing.
 
-- **Each space shows its project.** The icon is the first of these that exists:
-  1. the icon you picked (right-click a space → **Change icon…**),
-  2. a file in the repo: `.herdr/icon.svg` first, then the project's favicon, app icon or logo,
-  3. the GitHub photo of the repo's owner, the org or the person in `origin`,
-  4. its folder's icon, if the folder is set to show it on its spaces,
-  5. Herdr's colored letter.
-- **Folders.** Drag spaces into colored folders, fold the ones you're not working on, start a new space inside a folder, and let a folder collect the spaces of a path by itself (`~/code/client-*`). A folder can carry an icon, with its own version for dark themes.
-- **Everything Herdr's spaces list does.** Worktrees under their repo, branch and ahead/behind, machines, drag to reorder, the right-click menu.
-- **Spaces on other machines too.** Icons are read on the machine the space runs on and copied here.
+🌱 **Your own things.** Your blog, your notes, your dotfiles. A repo with no icon shows its GitHub owner's photo, and one with nothing at all keeps Herdr's letter.
 
-## Add an icon to your repo
-
-Commit a square SVG at `.herdr/icon.svg` (or `.herdr/icon.png`). Every space opened in that repo, on any machine, shows it. It wins over the favicon, so a project can choose its own mark for the sidebar.
+Fold the folders you're not working on, and the list is short again.
 
 ## Install
 
@@ -44,7 +33,27 @@ Ask the agent you run in Herdr:
 Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/cofoundy/herdr-spacebar
 ```
 
-Or by hand:
+Already on herdr-space-folders or herdr-space-icons? Your folders and icons carry over as they are ([details](#coming-from-herdr-space-folders-or-herdr-space-icons)).
+
+## How it picks an icon
+
+The first of these that exists:
+
+1. the icon you picked (right-click a space → **Change icon…**),
+2. a file in the repo: `.herdr/icon.svg` first, then the favicon, app icon or logo,
+3. the GitHub photo of the repo's owner (org or person),
+4. its folder's icon, when the folder is set to show it on its spaces,
+5. Herdr's colored letter.
+
+**Want your project to look right for everyone?** Commit a square SVG at `.herdr/icon.svg`. It wins over the favicon on every machine.
+
+## Everything else it does
+
+- **Folders** take spaces by drag and drop, fold away, start new spaces inside, and can collect the spaces of a path by themselves (`~/code/client-*`). A folder's icon can have a dark-theme version.
+- **All of Herdr's spaces list stays:** worktrees under their repo, branch and ahead/behind, machines, drag to reorder, the right-click menu.
+- **Spaces on other machines** get their icons read there and copied here.
+
+## Install by hand
 
 ```sh
 git clone https://github.com/cofoundy/herdr-spacebar.git
@@ -56,7 +65,7 @@ herdr-app do layout.switch --name main-spacebar
 
 `main-spacebar` is Herdr's `main` layout with the spaces block pointed at this mod. In a layout of your own, change the spaces block to `"content": { "mod": "spacebar" }`. Add the `layout:main-spacebar` section of `keys.json` to yours (renamed after your layout) so `alt-up` and `alt-down` follow the list as it shows, folders and all. `ctrl-shift-l` switches back to any other layout.
 
-### Coming from herdr-space-folders or herdr-space-icons
+## Coming from herdr-space-folders or herdr-space-icons
 
 Nothing to migrate. herdr-spacebar reads and writes the same folders file (`~/.config/herdr-space-folders.json`), so your folders, their icons and which space is in which are there the first time it draws. Icons you picked in herdr-space-icons and its `icons.json` are read too. Only one mod can own the spaces block of a layout, so this one replaces both; switching back keeps everything.
 

@@ -5,7 +5,7 @@ shows the face of its project (a picked icon, the repo's `.herdr/icon.svg` or
 favicon, the GitHub photo of the repo's owner, its folder's icon, or Herdr's
 letter), and spaces sit in colored folders that fold away.
 
-![herdr-spacebar](assets/sidebar-dark.png)
+![herdr-spacebar](assets/banner-dark.png)
 
 ## What you see
 
