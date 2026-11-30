@@ -41,7 +41,7 @@ Already on herdr-space-folders or herdr-space-icons? Your folders and icons carr
 The first of these that exists:
 
 1. the icon you picked (right-click a space → **Change icon…**),
-2. a file in the repo: `.herdr/icon.svg` (or `.png`) first, then the favicon, app icon, logo or logo mark, in the root's web folders or one folder down (`frontend/public`, `apps/web/public`),
+2. a file in the repo (never the default icon of create-next-app, Vite or create-react-app): `.herdr/icon.svg` (or `.png`) first, then the favicon, app icon, logo or logo mark, in the root's web folders or one folder down (`frontend/public`, `apps/web/public`),
 3. the GitHub photo of the repo's owner (org or person),
 4. its folder's icon, when the folder is set to show it on its spaces,
 5. Herdr's colored letter.
@@ -86,7 +86,7 @@ or untick **Use the GitHub photo of a repo's owner** in **Change icon…**.
 
 Herdr mods are trusted code, so here is all of it:
 
-- **Runs** `git` (status, rev-parse, remote) in each space's folder, `sh` with fixed scripts (`stat`, `test`, `mkdir`, `cp`, `mv`, `rm`, `base64` for other machines), `sips` on macOS to convert `.ico` files and read image sizes, `osascript` for the file picker, `curl` for the photos, and `hc machine ls`.
+- **Runs** `git` (status, rev-parse, remote) in each space's folder, `sh` with fixed scripts (`stat`, `test`, `cksum` and `awk` to skip the default icons of create-next-app, create-vite and create-react-app, `mkdir`, `cp`, `mv`, `rm`, `base64` for other machines), `sips` on macOS to convert `.ico` files and read image sizes, `osascript` for the file picker, `curl` for the photos, and `hc machine ls`.
 - **Reads** the folders file, the icon candidates in a fixed list of web roots and theme folders (never the whole project, never your home folder itself), and its own `icons.json`.
 - **Writes** the folders file and copies of icons and photos under `~/.config/herdr-app/data/spacebar/`.
 - **Shares** the icons as `space.icons` in Herdr's shared state, so other mods can draw them.

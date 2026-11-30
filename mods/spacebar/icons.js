@@ -30,7 +30,11 @@ export const avatarsOn = () => shared(AVATARS_KEY) !== false;
 
 // Prints the project's root on the first line, then "mtime size path" for each
 // candidate in the usual web roots and custom themes. No deep search: bounded,
-// and never run in the home folder itself.
+// and never run in the home folder itself. Icons a project generator ships
+// (create-next-app, create-vite, create-react-app) are skipped by their
+// "cksum size", so a repo that kept the default favicon falls through to its
+// owner's photo instead of showing Next's or Vite's logo. cofoundy-toolkit's
+// herdr-app/icono.py keeps the same list.
 const SCAN = `
 root=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || root=$1
 [ -n "$root" ] && [ "$root" != "$HOME" ] && [ "$root" != / ] || exit 0
@@ -48,6 +52,14 @@ for d in .herdr . web public public/assets wwwroot docroot html static assets as
     case "\${f##*/}" in
       favicon*.svg|favicon*.png|favicon.ico|icon.svg|icon.png|apple-touch-icon*.png|apple-icon*.png|android-chrome-*.png|logo.svg|logo.png|isologo*.svg|isologo*.png|logo-mark*.svg|logo-mark*.png)
         [ -f "$f" ] && [ -s "$f" ] || continue
+        case "$(cksum < "$f" | awk '{print $1, $2}')" in
+          # create-next-app favicon.ico (app router, Next 13-15 and 16), next.svg, vercel.svg
+          "3817993590 25931"|"1032900213 15086"|"2532439100 1375"|"45426069 128") continue ;;
+          # create-vite favicon.svg (vanilla, svelte), vite.svg
+          "3809510055 9523"|"510673788 9522"|"1320106358 8709") continue ;;
+          # create-react-app favicon.ico, logo.svg, logo192.png, logo512.png
+          "4196782156 3870"|"1267188758 2632"|"2649890176 5347"|"2728344428 9664") continue ;;
+        esac
         s=$(stat -L -c '%Y %s' "$f" 2>/dev/null || stat -L -f '%m %z' "$f" 2>/dev/null) || continue
         printf '%s %s\\n' "$s" "\${f#./}" ;;
     esac
