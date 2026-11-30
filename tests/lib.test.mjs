@@ -59,3 +59,7 @@ test("isologo beats a plain logo; the root's favicon beats one a folder down", (
   assert.ok(score("public/isologo.svg") > score("public/logo.svg"));
   assert.ok(score("public/favicon.svg") > score("apps/web/public/favicon.svg"));
 });
+
+test("a logo mark (the square one) beats the full logo", () => {
+  assert.ok(score("public/assets/logo-mark.svg") > score("public/assets/logo.svg"));
+});

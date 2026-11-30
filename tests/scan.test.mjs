@@ -22,5 +22,8 @@ test("finds icons one folder down, follows symlinks, skips dangling ones", () =>
   writeFileSync(join(d, "brand/mark.svg"), "<svg/>");
   symlinkSync("../brand/mark.svg", join(d, ".herdr/icon.svg"));
   symlinkSync("../nowhere/logo.png", join(d, ".herdr/icon.png"));
-  assert.deepEqual(scan(d), [".herdr/icon.svg", "apps/web/public/favicon.svg", "frontend/src/app/icon.svg"]);
+  mkdirSync(join(d, "public/assets"), { recursive: true });
+  writeFileSync(join(d, "public/assets/logo-mark.svg"), "<svg/>");
+  assert.deepEqual(scan(d), [".herdr/icon.svg", "apps/web/public/favicon.svg", "frontend/src/app/icon.svg",
+    "public/assets/logo-mark.svg"]);
 });

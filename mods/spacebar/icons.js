@@ -36,7 +36,7 @@ root=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || root=$1
 [ -n "$root" ] && [ "$root" != "$HOME" ] && [ "$root" != / ] || exit 0
 cd "$root" 2>/dev/null || exit 0
 printf '%s\\n' "$root"
-for d in .herdr . web public wwwroot docroot html static assets assets/icons assets/images assets/img images img \\
+for d in .herdr . web public public/assets wwwroot docroot html static assets assets/icons assets/images assets/img images img \\
   src/assets src/public app app/public src/app resources/public \\
   web/themes/custom/* wwwroot/themes/custom/* docroot/themes/custom/* \\
   web/themes/custom/*/favicon web/themes/custom/*/images wwwroot/themes/custom/*/favicon \\
@@ -46,7 +46,7 @@ for d in .herdr . web public wwwroot docroot html static assets assets/icons ass
   [ -d "$d" ] || continue
   for f in "$d"/*; do
     case "\${f##*/}" in
-      favicon*.svg|favicon*.png|favicon.ico|icon.svg|icon.png|apple-touch-icon*.png|apple-icon*.png|android-chrome-*.png|logo.svg|logo.png|isologo*.svg|isologo*.png)
+      favicon*.svg|favicon*.png|favicon.ico|icon.svg|icon.png|apple-touch-icon*.png|apple-icon*.png|android-chrome-*.png|logo.svg|logo.png|isologo*.svg|isologo*.png|logo-mark*.svg|logo-mark*.png)
         [ -f "$f" ] && [ -s "$f" ] || continue
         s=$(stat -L -c '%Y %s' "$f" 2>/dev/null || stat -L -f '%m %z' "$f" 2>/dev/null) || continue
         printf '%s %s\\n' "$s" "\${f#./}" ;;
