@@ -22,11 +22,15 @@
 // machine's name or the folder one of its spaces works in. A folder with an
 // icon (one for light, one for dark) shows it on its tile, and, if asked, on
 // its spaces where they'd have their letter.
+//
+// Live avatars (live.js): any program can give a space a face, a motion, a
+// badge, an alert halo and a tooltip through data/spacebar/live.json.
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand, settings } from "herdr";
-import { rule, collects, reach, lastPart, resolveIcon } from "./lib.js";
+import { rule, collects, reach, lastPart, resolveIcon, motionsFor } from "./lib.js";
+import { Live, LIVE_EVERY } from "./live.js";
 import { findIcon, RESCAN, AVATARS_KEY } from "./icons.js";
 import { initOverlay, renderOverlay, openMenu, choiceOf, tileOf } from "./picker.js";
 
@@ -215,6 +219,9 @@ export default class Spaces extends View {
     // space made from there (a key, the palette) can join it (see join).
     this.known = new Set(spaces().map((s) => s.id));
     this.icons = {}; // space -> { rel, kind } from icons.js, null: what comes after
+    this.live = new Live(); // data/spacebar/live.json: faces and states other programs give spaces
+    this.checkLive(cx);
+    cx.timer.every(LIVE_EVERY, (cx) => this.checkLive(cx));
     this.iconLook = {}; // space -> { key, at }: where and when its icon was looked for
     // The block's { "avatars": false } turns the owners' photos off before any is fetched.
     if (props()?.avatars === false && shared(AVATARS_KEY) !== false) setShared(AVATARS_KEY, false);
@@ -385,6 +392,30 @@ export default class Spaces extends View {
         }
       } catch { this.watching.delete(repo); }
     });
+  }
+
+  // live.json read again; drawn again only when what it shows changed.
+  checkLive(cx) {
+    cx.spawn(async (cx) => { if (await this.live.refresh().catch(() => false)) cx.notify(); });
+  }
+
+  // A space's avatar with what live.json says on it: its motion, an alert's
+  // halo (the theme's "blocked" color), a badge that always carries its
+  // symbol, the tooltip. Without an entry, the avatar as it was.
+  liveAvatar(avatar, live, id, t) {
+    if (!live) return avatar;
+    const { avatar: loops, halo } = motionsFor(live, this.live.reduced);
+    const moved = loops.reduce((el, m) => el.loop(m.property, { from: m.from, to: m.to, period: m.period }),
+      loops.some((m) => m.property === "left" || m.property === "top") ? avatar.relative() : avatar);
+    const alertColor = t.blocked ?? t.accent;
+    const badgeColor = { "!": t.blocked ?? t.accent, "?": t.accent, "\u2713": t.done ?? t.ansi2 }[live.badge] ?? t.accent;
+    return h_flex().id(`live-${id}`).relative().size(18).flex_none().items_center().justify_center()
+      .when(live.alert, (el) => el.child(div().absolute().left(-3).top(-3).size(24).rounded(8).border_2().border_color(alertColor)
+        .when(Boolean(halo), (ring) => ring.loop(halo.property, { from: halo.from, to: halo.to, period: halo.period }))))
+      .child(moved)
+      .when(Boolean(live.badge), (el) => el.child(h_flex().absolute().right(-5).bottom(-5).size(12).rounded(6).items_center().justify_center()
+        .bg(badgeColor).border_1().border_color(t.chrome).text_size(8.5).font_bold().text_color(t.chrome).child(live.badge)))
+      .when(Boolean(live.tooltip), (el) => el.tooltip(live.tooltip));
   }
 
   // Herdr's space menu items plus "Change icon…" (picker.js).
@@ -605,6 +636,8 @@ export default class Spaces extends View {
 
   folderHead(f, n, machine, inside, t, collapsed, nested = false) {
     const status = URGENT.find((s) => inside.some((r) => r.w.status === s));
+    // A live alert inside a folded folder still shows, with its symbol.
+    const alerted = f.folded && inside.some((r) => this.live.of(r.w)?.alert);
     const target = this.pressed !== null && this.overFolder === f.id;
     // A folder dragged over this one: a line where it would go, as for spaces.
     const moving = this.moving, aimed = moving && moving.id !== f.id && this.overMove === f.id;
@@ -641,6 +674,7 @@ export default class Spaces extends View {
       // Folded, it still says when something in it is running or needs you.
       .when(f.folded && status === "working", (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(11).flex_none().text_color(t.working).spin(900)))
       .when(f.folded && Boolean(status) && status !== "working", (el) => el.child(div().flex_none().text_color(tone(t, status)).child(glyph(status))))
+      .when(alerted, (el) => el.child(div().flex_none().font_bold().text_color(t.blocked ?? t.accent).child("!")))
       .child(div().id(`folder-add-${f.id}`).flex_none().px(4).rounded(4).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click((_e, cx) => { cx.stop_propagation(); newSpaceIn(machine, f.id); }).child("+"))
       .child(div().flex_none().text_size(11.5).text_color(t.dim).child(String(inside.length)))
@@ -827,6 +861,9 @@ export default class Spaces extends View {
       : shown.kind === "folder" ? picture(shown.rel)
       : shown.rel ? h_flex().size(18).flex_none().rounded(5).overflow_hidden().when(Boolean(tile), (b) => b.bg(tile)).items_center().justify_center().child(image(shown.rel).size(tile ? 14 : 18))
       : h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?");
+    // live.json can give it a face of its own, and a state, until it says otherwise.
+    const live = this.live.of(w);
+    const face = this.liveAvatar(live?.face ? image(live.face).size(18).flex_none().rounded(5) : avatar, live, w.id, t);
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
@@ -872,8 +909,8 @@ export default class Spaces extends View {
         h_flex()
           .gap(9)
           .items_center()
-          .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim)))
-          .when(!tree, el => el.child(avatar))
+          .when(Boolean(tree), el => el.pl(22).child(live ? face : svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim)))
+          .when(!tree, el => el.child(face))
           .child(div().flex_shrink(0).max_w(150).truncate().text_color(t.foreground).child(w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
       );
@@ -890,7 +927,7 @@ export default class Spaces extends View {
       .hover((s) => s.bg(t.hover))
       .on_click(() => run("space.select", { id: w.id }))
       .child(div().text_color(w.active ? t.foreground : t.muted).child(String(i + 1)))
-      .child(div().text_color(tone(t, w.status)).child(glyph(w.status)));
+      .child(this.live.of(w)?.alert ? div().font_bold().text_color(t.blocked ?? t.accent).child("!") : div().text_color(tone(t, w.status)).child(glyph(w.status)));
   }
 
   render(cx) {

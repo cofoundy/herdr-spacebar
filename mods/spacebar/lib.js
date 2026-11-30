@@ -94,3 +94,71 @@ export function resolveIcon(found, folderIcon) {
   if (folderIcon) return { rel: folderIcon, kind: "folder" };
   return { rel: null, kind: "letter" };
 }
+
+// ---- live avatars ----
+// Any program can give a space a face and a state by writing
+// data/spacebar/live.json in the app home, keyed by space id or name:
+//   { "api": { "icon": "/path/face.svg", "motion": "breathe", "badge": "?",
+//              "alert": true, "tooltip": "Waiting for your answer", "until": "2026-12-01T18:00:00Z" } }
+// The mod only draws it; what it means belongs to whoever writes the file.
+
+// What each motion does to the avatar, natively (loop() on one property). All
+// small and slow: only `alert` asks for attention, and it does it with a halo.
+export const MOTIONS = {
+  none: [],
+  breathe: [{ property: "opacity", from: 1, to: 0.55, period: 5000 }],
+  look: [{ property: "left", from: -1.5, to: 1.5, period: 3200 }],
+  bounce: [{ property: "top", from: 0, to: -1.5, period: 1600 }],
+  pulse: [{ property: "width", from: 18, to: 15.5, period: 2000 }, { property: "height", from: 18, to: 15.5, period: 2000 }],
+};
+// The halo of an alert: a ring around the avatar whose opacity swings.
+export const HALO = { property: "opacity", from: 0.25, to: 1, period: 1100 };
+// A badge is always one of these symbols, so its color never speaks alone.
+export const BADGES = ["?", "!", "✓"];
+const TOOLTIP_MAX = 240;
+
+// One entry as the mod uses it, or null when it is expired or unreadable.
+// Unknown keys are ignored; a known key with the wrong type drops the entry.
+export function liveEntry(raw, now = Date.now()) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const { icon = null, motion = "none", badge = null, alert = false, tooltip = null, until = null } = raw;
+  if (icon !== null && (typeof icon !== "string" || !/\.(svg|png)$/i.test(icon.trim()))) return null;
+  if (typeof motion !== "string" || !Object.hasOwn(MOTIONS, motion)) return null;
+  if (badge !== null && !BADGES.includes(badge)) return null;
+  if (typeof alert !== "boolean") return null;
+  if (tooltip !== null && typeof tooltip !== "string") return null;
+  if (until !== null) {
+    const t = typeof until === "string" ? Date.parse(until) : NaN;
+    if (Number.isNaN(t) || t <= now) return null;
+  }
+  const tip = tooltip?.trim() ? (tooltip.trim().length > TOOLTIP_MAX ? `${tooltip.trim().slice(0, TOOLTIP_MAX - 1)}…` : tooltip.trim()) : null;
+  return { icon: icon?.trim() || null, motion, badge, alert, tooltip: tip, until: until === null ? null : Date.parse(until) };
+}
+
+// The whole file: { key: entry } with only the entries that hold; {} for a
+// missing or unreadable file. Never throws.
+export function parseLive(text, now = Date.now()) {
+  let data;
+  try { data = JSON.parse(text ?? ""); } catch { return {}; }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(data)) {
+    const e = liveEntry(v, now);
+    if (e) out[k] = e;
+  }
+  return out;
+}
+
+// A space's entry: by its id first, then by its name; null for none.
+export const liveFor = (entries, space) => (space && (entries[space.id] ?? entries[space.name])) || null;
+
+// The loops an entry runs: { avatar: [loops], halo: a loop or null }.
+// Nothing moves without an entry. `reduced`: the system asks for less motion;
+// then nothing loops, and an alert's halo stays lit, still.
+export function motionsFor(entry, reduced = false) {
+  if (!entry || reduced) return { avatar: [], halo: null };
+  return { avatar: MOTIONS[entry.motion] ?? [], halo: entry.alert ? HALO : null };
+}
+
+// The soonest `until` among the entries, so the mod looks again then.
+export const nextExpiry = (entries) => Math.min(Infinity, ...Object.values(entries).map((e) => e.until ?? Infinity));
