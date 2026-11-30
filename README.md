@@ -86,8 +86,8 @@ or untick **Use the GitHub photo of a repo's owner** in **Change icon…**.
 
 Herdr mods are trusted code, so here is all of it:
 
-- **Runs** `git` (status, rev-parse, remote) in each space's folder, `sh` with fixed scripts (`stat`, `test`, `cksum` and `awk` to skip the default icons of create-next-app, create-vite and create-react-app, `mkdir`, `cp`, `mv`, `rm`, `base64` for other machines), `sips` on macOS to convert `.ico` files and read image sizes, `osascript` for the file picker, `curl` for the photos, and `hc machine ls`.
-- **Reads** the folders file, the icon candidates in a fixed list of web roots and theme folders (never the whole project, never your home folder itself), and its own `icons.json`.
+- **Runs** `git` (status, rev-parse, remote) in each space's folder, `sh` with fixed scripts (`stat`, `test`, `cksum` and `awk` to skip the default icons of create-next-app, create-vite and create-react-app, `mkdir`, `cp`, `mv`, `rm`, `base64` for other machines), `sips` on macOS to convert `.ico` files and read image sizes, `defaults` (macOS) or `gsettings` (GNOME) once a minute to see if the system asks for less motion, `osascript` for the file picker, `curl` for the photos, and `hc machine ls`.
+- **Reads** the folders file, the icon candidates in a fixed list of web roots and theme folders (never the whole project, never your home folder itself), its own `icons.json`, `data/spacebar/live.json` and the faces it names.
 - **Writes** the folders file and copies of icons and photos under `~/.config/herdr-app/data/spacebar/`.
 - **Shares** the icons as `space.icons` in Herdr's shared state, so other mods can draw them.
 
@@ -100,6 +100,39 @@ Herdr mods are trusted code, so here is all of it:
 ```
 
 A path is relative to the project (or absolute); `false` keeps the letter. A choice made in **Change icon…** wins over this file.
+
+## Live avatars: let your agents show their state
+
+Any program (an agent's hook, a script, a watcher) can give a space a face and a state by writing one file, `~/.config/herdr-app/data/spacebar/live.json` (under `$HERDR_APP_HOME` if you set it). The mod reads it every second and draws it; what the states mean is up to whoever writes it.
+
+<!-- live-example -->
+```json
+{
+  "api": {
+    "icon": "~/faces/robot.svg",
+    "motion": "breathe",
+    "tooltip": "Running the test suite"
+  },
+  "docs-writer": {
+    "icon": "~/faces/owl.svg",
+    "badge": "?",
+    "alert": true,
+    "tooltip": "Which tone should the changelog use?",
+    "until": "2026-12-01T18:00:00Z"
+  }
+}
+```
+
+Keys are a space's id or its name (the id wins). Every field is optional:
+
+- `icon`: an `.svg` or `.png`, absolute, from `~`, or relative to the app's folder. Shown full size in place of the space's icon. Without one, the usual icon gets the state.
+- `motion`: `none` (default), `breathe`, `look`, `bounce` or `pulse`. All small and slow; nothing moves without an entry.
+- `badge`: `"?"`, `"!"` or `"✓"`, drawn on the avatar's corner. The symbol is always there, so color never carries the meaning alone.
+- `alert`: `true` puts a pulsing ring in the theme's attention color around the avatar, and a `!` on its folder when the folder is folded. It is the only thing meant to catch your eye.
+- `tooltip`: what hovering the avatar says (cut at 240 characters).
+- `until`: an ISO time; after it the entry is ignored.
+
+An entry that is expired, has a field of the wrong type or a value not listed here, or a file that isn't valid JSON, leaves the space as it was, with no error. When the system asks for less motion (macOS **Reduce motion**, GNOME's animations switch), nothing loops and an alert's ring stays lit, still. Write the file whole (to a temp file, then `mv`) so the mod never reads half of it; delete an entry, or the file, to go back to normal.
 
 ## Limits
 

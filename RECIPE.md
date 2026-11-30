@@ -47,8 +47,14 @@ letter), and spaces sit in colored folders that fold away.
   (`props.mode`); choices in shared `spacebar.choice` / `spacebar.tile`, falling back to
   `spaces-icons.choice` / `.tile`. Photos off: shared `spacebar.avatars = false` or block
   prop `avatars: false`. Icons shared as `space.icons`.
+- `mods/spacebar/live.js`: live avatars. Reads `data/spacebar/live.json` every second
+  (`{ space id or name: { icon, motion, badge, alert, tooltip, until } }`), copies each face
+  into `data/spacebar/` (again every 15 s), asks the system's reduce-motion once a minute.
+  `row()` wraps the avatar in `liveAvatar()`: `loop()` for the motion, a ring in `t.blocked`
+  for an alert, a corner badge with its symbol, `tooltip()`. Folded folders and the narrow
+  rail show a `!` for an alert inside.
 - `mods/spacebar/lib.js`: pure helpers (folder rules, GitHub owner from a remote URL, icon
-  score, the icon order), tested by `tests/`.
+  score, the icon order, the live.json contract), tested by `tests/`.
 
 ## Watch out
 

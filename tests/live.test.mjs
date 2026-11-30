@@ -1,0 +1,69 @@
+// The live.json contract: what any program may write, and what the mod draws from it.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parseLive, liveEntry, liveFor, motionsFor, nextExpiry, MOTIONS, HALO } from "../mods/spacebar/lib.js";
+
+const NOW = Date.parse("2026-06-01T12:00:00Z");
+
+test("a full entry is read as written", () => {
+  const e = liveEntry({ icon: "/faces/bot.svg", motion: "breathe", badge: "?", alert: true, tooltip: "Waiting for you", until: "2026-06-01T13:00:00Z" }, NOW);
+  assert.deepEqual(e, { icon: "/faces/bot.svg", motion: "breathe", badge: "?", alert: true, tooltip: "Waiting for you", until: Date.parse("2026-06-01T13:00:00Z") });
+});
+
+test("every field is optional: an empty entry is a still, quiet one", () => {
+  assert.deepEqual(liveEntry({}, NOW), { icon: null, motion: "none", badge: null, alert: false, tooltip: null, until: null });
+  assert.deepEqual(motionsFor(liveEntry({}, NOW)), { avatar: [], halo: null });
+});
+
+test("an expired entry is ignored, as if it wasn't there", () => {
+  assert.equal(liveEntry({ motion: "look", until: "2026-06-01T11:59:59Z" }, NOW), null);
+  const all = parseLive(JSON.stringify({ old: { alert: true, until: "2020-01-01T00:00:00Z" }, fresh: { badge: "!" } }), NOW);
+  assert.deepEqual(Object.keys(all), ["fresh"]);
+});
+
+test("an unreadable entry or file falls back to the usual icon, never throws", () => {
+  for (const bad of [
+    { motion: "spin" }, { motion: "toString" }, { badge: "x" }, { badge: "" }, { alert: "yes" }, { tooltip: 3 },
+    { icon: 42 }, { icon: "face.gif" }, { until: "tomorrow" }, { until: 1767225600000 }, null, "x", [1],
+  ]) assert.equal(liveEntry(bad, NOW), null, JSON.stringify(bad));
+  for (const text of [null, "", "{", "[]", "null", "42", '"x"']) assert.deepEqual(parseLive(text, NOW), {});
+  assert.deepEqual(Object.keys(parseLive('{"a":{"badge":"?"},"b":{"badge":"no"}}', NOW)), ["a"]);
+});
+
+test("a space is found by id first, then by name", () => {
+  const all = parseLive(JSON.stringify({ w2: { badge: "✓" }, api: { badge: "!" } }), NOW);
+  assert.equal(liveFor(all, { id: "w2", name: "api" }).badge, "✓");
+  assert.equal(liveFor(all, { id: "w9", name: "api" }).badge, "!");
+  assert.equal(liveFor(all, { id: "w9", name: "web" }), null);
+  assert.equal(liveFor(all, null), null);
+});
+
+test("only an alert asks for attention; nothing moves when the system asks for less motion", () => {
+  const calm = liveEntry({ motion: "breathe" }, NOW), loud = liveEntry({ motion: "none", alert: true }, NOW);
+  assert.equal(motionsFor(calm).halo, null);
+  assert.deepEqual(motionsFor(loud), { avatar: [], halo: HALO });
+  assert.deepEqual(motionsFor(liveEntry({ motion: "bounce", alert: true }, NOW), true), { avatar: [], halo: null });
+  // Every motion is a small, slow loop on a property the kit animates.
+  for (const loops of Object.values(MOTIONS)) for (const m of loops) {
+    assert.ok(["opacity", "width", "height", "left", "top"].includes(m.property));
+    assert.ok(m.period >= 1500, `${m.property} ${m.period}`);
+  }
+});
+
+test("long tooltips are cut; the soonest until is when to look again", () => {
+  assert.equal(liveEntry({ tooltip: "a".repeat(600) }, NOW).tooltip.length, 240);
+  assert.equal(liveEntry({ tooltip: "   " }, NOW).tooltip, null);
+  const all = parseLive(JSON.stringify({ a: { until: "2026-06-01T15:00:00Z" }, b: { until: "2026-06-01T14:00:00Z" }, c: {} }), NOW);
+  assert.equal(nextExpiry(all), Date.parse("2026-06-01T14:00:00Z"));
+  assert.equal(nextExpiry({}), Infinity);
+});
+
+test("the README example is a valid file", async () => {
+  const { readFileSync } = await import("node:fs");
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const block = /<!-- live-example -->\s*```json\n([\s\S]*?)```/.exec(readme)?.[1];
+  assert.ok(block, "README has the live.json example");
+  const raw = JSON.parse(block);
+  const read = parseLive(block, NOW);
+  assert.deepEqual(Object.keys(read), Object.keys(raw));
+});
