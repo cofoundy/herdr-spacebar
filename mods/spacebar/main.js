@@ -24,7 +24,7 @@
 // its spaces where they'd have their letter.
 //
 // Live avatars (live.js): any program can give a space a face, a motion, a
-// badge, an alert halo and a tooltip through data/spacebar/live.json.
+// badge, an alert halo, a tooltip and a label through data/spacebar/live.json.
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
@@ -849,6 +849,16 @@ export default class Spaces extends View {
       .when(g.behind > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`\u2193${g.behind}`)));
   }
 
+  // live.json's label: a short word as a chip at the row's end, in place of the
+  // git tail. The tone picks the color from the theme; "quiet" is plain text.
+  liveLabel(live, t) {
+    const fill = { info: t.raised, attention: t.accent, warning: t.blocked ?? t.accent, done: t.done ?? t.ansi2 }[live.tone];
+    const ink = { info: t.foreground, attention: t.chrome, warning: t.chrome, done: t.chrome }[live.tone] ?? t.dim;
+    return h_flex().flex_1().min_w(0).justify_end().items_center()
+      .child(h_flex().flex_none().h(17).px(6).rounded(9).items_center().text_size(11).font_medium().text_color(ink)
+        .when(Boolean(fill), (el) => el.bg(fill)).child(live.label));
+  }
+
   row({ w, i, g, tree, folder, nested }, t) {
     const on = w.active;
     const colors = shared("space.colors") ?? {};
@@ -912,7 +922,7 @@ export default class Spaces extends View {
           .when(Boolean(tree), el => el.pl(22).child(live ? face : svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim)))
           .when(!tree, el => el.child(face))
           .child(div().flex_shrink(0).max_w(150).truncate().text_color(t.foreground).child(w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
+          .child(live?.label ? this.liveLabel(live, t) : g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
       );
   }
 

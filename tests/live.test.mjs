@@ -1,17 +1,17 @@
 // The live.json contract: what any program may write, and what the mod draws from it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseLive, liveEntry, liveFor, motionsFor, nextExpiry, MOTIONS, HALO } from "../mods/spacebar/lib.js";
+import { parseLive, liveEntry, liveFor, motionsFor, nextExpiry, MOTIONS, HALO, TONES, LABEL_MAX } from "../mods/spacebar/lib.js";
 
 const NOW = Date.parse("2026-06-01T12:00:00Z");
 
 test("a full entry is read as written", () => {
-  const e = liveEntry({ icon: "/faces/bot.svg", motion: "breathe", badge: "?", alert: true, tooltip: "Waiting for you", until: "2026-06-01T13:00:00Z" }, NOW);
-  assert.deepEqual(e, { icon: "/faces/bot.svg", motion: "breathe", badge: "?", alert: true, tooltip: "Waiting for you", until: Date.parse("2026-06-01T13:00:00Z") });
+  const e = liveEntry({ icon: "/faces/bot.svg", motion: "breathe", badge: "?", alert: true, tooltip: "Waiting for you", label: "your turn", tone: "attention", until: "2026-06-01T13:00:00Z" }, NOW);
+  assert.deepEqual(e, { icon: "/faces/bot.svg", motion: "breathe", badge: "?", alert: true, tooltip: "Waiting for you", label: "your turn", tone: "attention", until: Date.parse("2026-06-01T13:00:00Z") });
 });
 
 test("every field is optional: an empty entry is a still, quiet one", () => {
-  assert.deepEqual(liveEntry({}, NOW), { icon: null, motion: "none", badge: null, alert: false, tooltip: null, until: null });
+  assert.deepEqual(liveEntry({}, NOW), { icon: null, motion: "none", badge: null, alert: false, tooltip: null, label: null, tone: "quiet", until: null });
   assert.deepEqual(motionsFor(liveEntry({}, NOW)), { avatar: [], halo: null });
 });
 
@@ -24,6 +24,7 @@ test("an expired entry is ignored, as if it wasn't there", () => {
 test("an unreadable entry or file falls back to the usual icon, never throws", () => {
   for (const bad of [
     { motion: "spin" }, { motion: "toString" }, { badge: "x" }, { badge: "" }, { alert: "yes" }, { tooltip: 3 },
+    { label: 7 }, { label: ["x"] }, { tone: "red" }, { tone: "" }, { tone: null }, { label: "x", tone: "loud" },
     { icon: 42 }, { icon: "face.gif" }, { until: "tomorrow" }, { until: 1767225600000 }, null, "x", [1],
   ]) assert.equal(liveEntry(bad, NOW), null, JSON.stringify(bad));
   for (const text of [null, "", "{", "[]", "null", "42", '"x"']) assert.deepEqual(parseLive(text, NOW), {});
@@ -66,4 +67,13 @@ test("the README example is a valid file", async () => {
   const raw = JSON.parse(block);
   const read = parseLive(block, NOW);
   assert.deepEqual(Object.keys(read), Object.keys(raw));
+});
+
+test("a label is one short line: trimmed, spaces folded, cut with an ellipsis", () => {
+  assert.equal(liveEntry({ label: "  te   toca \n" }, NOW).label, "te toca");
+  assert.equal(liveEntry({ label: "   " }, NOW).label, null);
+  const long = liveEntry({ label: "x".repeat(40) }, NOW).label;
+  assert.equal([...long].length, LABEL_MAX);
+  assert.ok(long.endsWith("…"));
+  for (const tone of TONES) assert.equal(liveEntry({ label: "a", tone }, NOW).tone, tone);
 });

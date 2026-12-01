@@ -99,7 +99,8 @@ export function resolveIcon(found, folderIcon) {
 // Any program can give a space a face and a state by writing
 // data/spacebar/live.json in the app home, keyed by space id or name:
 //   { "api": { "icon": "/path/face.svg", "motion": "breathe", "badge": "?",
-//              "alert": true, "tooltip": "Waiting for your answer", "until": "2026-12-01T18:00:00Z" } }
+//              "alert": true, "tooltip": "Waiting for your answer", "label": "your turn", "tone": "attention",
+//              "until": "2026-12-01T18:00:00Z" } }
 // The mod only draws it; what it means belongs to whoever writes the file.
 
 // What each motion does to the avatar, natively (loop() on one property). All
@@ -116,23 +117,31 @@ export const HALO = { property: "opacity", from: 0.25, to: 1, period: 1100 };
 // A badge is always one of these symbols, so its color never speaks alone.
 export const BADGES = ["?", "!", "✓"];
 const TOOLTIP_MAX = 240;
+// A label is a short word drawn as a chip at the row's end, in place of the
+// git tail; its tone picks the chip's color from the theme.
+export const TONES = ["quiet", "info", "attention", "warning", "done"];
+export const LABEL_MAX = 16;
+const cut = (s, max) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
 // One entry as the mod uses it, or null when it is expired or unreadable.
 // Unknown keys are ignored; a known key with the wrong type drops the entry.
 export function liveEntry(raw, now = Date.now()) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const { icon = null, motion = "none", badge = null, alert = false, tooltip = null, until = null } = raw;
+  const { icon = null, motion = "none", badge = null, alert = false, tooltip = null, label = null, tone = "quiet", until = null } = raw;
   if (icon !== null && (typeof icon !== "string" || !/\.(svg|png)$/i.test(icon.trim()))) return null;
   if (typeof motion !== "string" || !Object.hasOwn(MOTIONS, motion)) return null;
   if (badge !== null && !BADGES.includes(badge)) return null;
   if (typeof alert !== "boolean") return null;
   if (tooltip !== null && typeof tooltip !== "string") return null;
+  if (label !== null && typeof label !== "string") return null;
+  if (typeof tone !== "string" || !TONES.includes(tone)) return null;
   if (until !== null) {
     const t = typeof until === "string" ? Date.parse(until) : NaN;
     if (Number.isNaN(t) || t <= now) return null;
   }
-  const tip = tooltip?.trim() ? (tooltip.trim().length > TOOLTIP_MAX ? `${tooltip.trim().slice(0, TOOLTIP_MAX - 1)}…` : tooltip.trim()) : null;
-  return { icon: icon?.trim() || null, motion, badge, alert, tooltip: tip, until: until === null ? null : Date.parse(until) };
+  const tip = tooltip?.trim() ? cut(tooltip.trim(), TOOLTIP_MAX) : null;
+  const word = label?.trim() ? cut(label.trim().replace(/\s+/g, " "), LABEL_MAX) : null;
+  return { icon: icon?.trim() || null, motion, badge, alert, tooltip: tip, label: word, tone, until: until === null ? null : Date.parse(until) };
 }
 
 // The whole file: { key: entry } with only the entries that hold; {} for a

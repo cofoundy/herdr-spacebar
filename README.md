@@ -118,6 +118,8 @@ Any program (an agent's hook, a script, a watcher) can give a space a face and a
     "badge": "?",
     "alert": true,
     "tooltip": "Which tone should the changelog use?",
+    "label": "your turn",
+    "tone": "attention",
     "until": "2026-12-01T18:00:00Z"
   }
 }
@@ -130,6 +132,8 @@ Keys are a space's id or its name (the id wins). Every field is optional:
 - `badge`: `"?"`, `"!"` or `"✓"`, drawn on the avatar's corner. The symbol is always there, so color never carries the meaning alone.
 - `alert`: `true` puts a pulsing ring in the theme's attention color around the avatar, and a `!` on its folder when the folder is folded. It is the only thing meant to catch your eye.
 - `tooltip`: what hovering the avatar says (cut at 240 characters).
+- `label`: a word or two drawn as a chip at the end of the row, in place of the branch (cut at 16 characters). Use it for the one thing that must be read, not a log line.
+- `tone`: the chip's color, from the theme: `quiet` (default, plain dim text), `info`, `attention`, `warning` or `done`.
 - `until`: an ISO time; after it the entry is ignored.
 
 An entry that is expired, has a field of the wrong type or a value not listed here, or a file that isn't valid JSON, leaves the space as it was, with no error. When the system asks for less motion (macOS **Reduce motion**, GNOME's animations switch), nothing loops and an alert's ring stays lit, still. Write the file whole (to a temp file, then `mv`) so the mod never reads half of it; delete an entry, or the file, to go back to normal.
