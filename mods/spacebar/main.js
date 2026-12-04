@@ -410,12 +410,15 @@ export default class Spaces extends View {
     const alertColor = t.blocked ?? t.accent;
     const badgeColor = { "!": t.blocked ?? t.accent, "?": t.accent, "\u2713": t.done ?? t.ansi2 }[live.badge] ?? t.accent;
     // A silhouette (lib.js SHAPES) is 24 px in the 18 px slot: the ring goes around the 24.
-    const ring = live.shape === "silhouette" && live.face ? { at: -6, size: 30, round: 10 } : { at: -3, size: 24, round: 8 };
+    // Its badge sits further out, so it doesn't land on the face's eyes.
+    const big = live.shape === "silhouette" && live.face;
+    const ring = big ? { at: -6, size: 30, round: 10 } : { at: -3, size: 24, round: 8 };
+    const badgeAt = big ? { right: -9, bottom: -6 } : { right: -5, bottom: -5 };
     return h_flex().id(`live-${id}`).relative().size(18).flex_none().items_center().justify_center()
       .when(live.alert, (el) => el.child(div().absolute().left(ring.at).top(ring.at).size(ring.size).rounded(ring.round).border_2().border_color(alertColor)
         .when(Boolean(halo), (ring) => ring.loop(halo.property, { from: halo.from, to: halo.to, period: halo.period }))))
       .child(moved)
-      .when(Boolean(live.badge), (el) => el.child(h_flex().absolute().right(-5).bottom(-5).size(12).rounded(6).items_center().justify_center()
+      .when(Boolean(live.badge), (el) => el.child(h_flex().absolute().right(badgeAt.right).bottom(badgeAt.bottom).size(12).rounded(6).items_center().justify_center()
         .bg(badgeColor).border_1().border_color(t.chrome).text_size(8.5).font_bold().text_color(t.chrome).child(live.badge)))
       .when(Boolean(live.tooltip), (el) => el.tooltip(live.tooltip));
   }
