@@ -29,7 +29,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand, settings } from "herdr";
-import { rule, collects, reach, lastPart, resolveIcon, motionsFor, frameAt, STILL } from "./lib.js";
+import { rule, collects, reach, lastPart, resolveIcon, motionsFor, frameAt, STILL, SILHOUETTE } from "./lib.js";
 import { Live, LIVE_EVERY } from "./live.js";
 import { findIcon, RESCAN, AVATARS_KEY } from "./icons.js";
 import { initOverlay, renderOverlay, openMenu, choiceOf, tileOf } from "./picker.js";
@@ -42,6 +42,44 @@ const nextPicture = (frames, i) => {
   for (let k = 1; k < frames.length; k++) if (frames[(i + k) % frames.length] !== frames[i]) return frames[(i + k) % frames.length];
   return null;
 };
+
+// A face that turns frames (live.json `frames`) is a view of its own, with its
+// own timer: turning a frame redraws only it. Redrawing the whole list ten
+// times a second, as it first did, made a click on a row get lost now and then.
+// props: { frames, every, key, reduced, still, shape }.
+class Face extends View {
+  init(p, cx) {
+    this.p = p;
+    this.shown = this.due();
+    cx.timer.every(FRAME_TICK, (cx) => {
+      const pic = this.due();
+      if (pic !== this.shown) { this.shown = pic; cx.notify(); }
+    });
+  }
+
+  update(p) { this.p = p; this.shown = this.due(); }
+
+  // The picture due now: a frame, or the still face (less motion, one frame).
+  due() {
+    const { frames, every, key, reduced, still } = this.p;
+    const i = frameAt({ frames, every }, Date.now(), key, reduced);
+    return i >= 0 ? frames[i] : still;
+  }
+
+  render() {
+    const { frames, shape } = this.p;
+    const big = shape === "silhouette";
+    const pic = (p) => image(p).absolute().left(0).top(0).size(big ? SILHOUETTE : 18).flex_none().when(!big, (el) => el.rounded(5));
+    // The next picture is drawn too, unseen: an image loads the first time it is
+    // drawn, and one shown cold blinks out for a frame.
+    const i = frames.indexOf(this.shown);
+    const ahead = i >= 0 ? nextPicture(frames, i) : null;
+    return div().relative().size(18).flex_none()
+      .child(div().absolute().left(big ? -3 : 0).top(big ? -3 : 0).size(big ? SILHOUETTE : 18)
+        .when(Boolean(this.shown), (el) => el.child(pic(this.shown)))
+        .when(Boolean(ahead), (el) => el.child(pic(ahead).opacity(0))));
+  }
+}
 
 // A machine's folders live in a file in its home, so every screen showing its
 // spaces shows the same folders. It is herdr-space-folders' own file, read and
@@ -229,9 +267,7 @@ export default class Spaces extends View {
     this.live = new Live(); // data/spacebar/live.json: faces and states other programs give spaces
     this.checkLive(cx);
     cx.timer.every(LIVE_EVERY, (cx) => this.checkLive(cx));
-    // A face with frames turns them: drawn again only when some frame changes.
-    this.frameSig = "";
-    cx.timer.every(FRAME_TICK, (cx) => this.turnFrames(cx));
+    this.faces = {}; // space id -> { entity, props }: its moving face (Face), made in checkLive
     this.iconLook = {}; // space -> { key, at }: where and when its icon was looked for
     // The block's { "avatars": false } turns the owners' photos off before any is fetched.
     if (props()?.avatars === false && shared(AVATARS_KEY) !== false) setShared(AVATARS_KEY, false);
@@ -406,27 +442,37 @@ export default class Spaces extends View {
 
   // live.json read again; drawn again only when what it shows changed.
   checkLive(cx) {
-    cx.spawn(async (cx) => { if (await this.live.refresh().catch(() => false)) cx.notify(); });
+    cx.spawn(async (cx) => {
+      const changed = await this.live.refresh().catch(() => false);
+      if (this.syncFaces(cx) || changed) cx.notify();
+    });
   }
 
-  // Which frame each moving face shows; the list is drawn again only when one
-  // of them shows another picture (a held pose repeats the same file, and
-  // costs nothing). Nothing moving (or less motion asked): nothing redrawn.
-  turnFrames(cx) {
-    const now = Date.now();
-    let sig = "";
+  // One Face per space whose entry turns frames: made, given new props, or
+  // released as live.json changes. True when a space got or lost one.
+  syncFaces(cx) {
+    const keep = new Set();
+    let changed = false;
     for (const s of spaces()) {
       const live = this.live.of(s);
-      const i = live?.frames ? frameAt(live, now, s.id, this.live.reduced) : -1;
-      if (i >= 0) sig += `${s.id}:${live.frames[i]};`;
+      if (!live?.frames || live.frames.length < 2) continue;
+      keep.add(s.id);
+      const props = { frames: live.frames, every: live.every, key: s.id, reduced: this.live.reduced, still: live.face, shape: live.shape };
+      const had = this.faces[s.id];
+      const sig = JSON.stringify(props);
+      if (!had) { this.faces[s.id] = { entity: cx.new(Face, props), sig }; changed = true; }
+      else if (had.sig !== sig) { had.entity.set_props(props); had.sig = sig; }
     }
-    if (sig !== this.frameSig) { this.frameSig = sig; cx.notify(); }
+    for (const [id, f] of Object.entries(this.faces)) {
+      if (!keep.has(id)) { f.entity.release(); delete this.faces[id]; changed = true; }
+    }
+    return changed;
   }
 
   // A space's avatar with what live.json says on it: its motion, a badge that
   // always carries its symbol, the tooltip. Without an entry, the avatar as it was.
   // An alert doesn't ring the avatar: it washes the whole row (alertWash).
-  liveAvatar(avatar, live, id, t, preload = null) {
+  liveAvatar(avatar, live, id, t) {
     if (!live) return avatar;
     const { avatar: loops } = motionsFor(live, this.live.reduced);
     const moved = loops.reduce((el, m) => el.loop(m.property, { from: m.from, to: m.to, period: m.period }),
@@ -437,7 +483,6 @@ export default class Spaces extends View {
     const badgeAt = big ? { right: -9, bottom: -6 } : { right: -5, bottom: -5 };
     return h_flex().id(`live-${id}`).relative().size(18).flex_none().items_center().justify_center()
       .child(moved)
-      .when(Boolean(preload), (el) => el.child(preload))
       .when(Boolean(live.badge), (el) => el.child(h_flex().absolute().right(badgeAt.right).bottom(badgeAt.bottom).size(12).rounded(6).items_center().justify_center()
         .bg(badgeColor).border_1().border_color(t.chrome).text_size(8.5).font_bold().text_color(t.chrome).child(live.badge)))
       .when(Boolean(live.tooltip), (el) => el.tooltip(live.tooltip));
@@ -910,17 +955,12 @@ export default class Spaces extends View {
       : shown.rel ? h_flex().size(18).flex_none().rounded(5).overflow_hidden().when(Boolean(tile), (b) => b.bg(tile)).items_center().justify_center().child(image(shown.rel).size(tile ? 14 : 18))
       : h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?");
     // live.json can give it a face of its own, and a state, until it says otherwise.
-    // With frames, the one due now (lib.js frameAt); the still face otherwise.
+    // A face that turns frames is its own view (Face), so turning them never redraws this list.
     const live = this.live.of(w);
-    const i = live?.frames ? frameAt(live, Date.now(), w.id, this.live.reduced) : -1;
-    const pic = i >= 0 ? live.frames[i] : live?.face;
-    const draw = (p) => live.shape === "silhouette" ? image(p).absolute().left(-3).top(-3).size(24).flex_none()
-      : image(p).size(18).flex_none().rounded(5);
-    // The next picture it will show is drawn too, unseen: an image is loaded the
-    // first time it is drawn, and one shown cold blinks out for a frame.
-    const ahead = i >= 0 ? nextPicture(live.frames, i) : null;
-    const face = this.liveAvatar(!pic ? avatar : draw(pic), live, w.id, t,
-      ahead && (live.shape === "silhouette" ? draw(ahead) : draw(ahead).absolute().left(0).top(0)).opacity(0));
+    const moving = live ? this.faces[w.id]?.entity : null;
+    const face = this.liveAvatar(moving ?? (!live?.face ? avatar
+      : live.shape === "silhouette" ? image(live.face).absolute().left(-3).top(-3).size(24).flex_none()
+      : image(live.face).size(18).flex_none().rounded(5)), live, w.id, t);
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
