@@ -1,17 +1,17 @@
 // The live.json contract: what any program may write, and what the mod draws from it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseLive, liveEntry, liveFor, motionsFor, nextExpiry, MOTIONS, HALO, TONES, LABEL_MAX } from "../mods/spacebar/lib.js";
+import { parseLive, liveEntry, liveFor, motionsFor, nextExpiry, frameAt, MOTIONS, HALO, TONES, LABEL_MAX, FRAMES_MAX } from "../mods/spacebar/lib.js";
 
 const NOW = Date.parse("2026-06-01T12:00:00Z");
 
 test("a full entry is read as written", () => {
   const e = liveEntry({ icon: "/faces/bot.svg", motion: "breathe", badge: "?", alert: true, tooltip: "Waiting for you", label: "your turn", tone: "attention", until: "2026-06-01T13:00:00Z" }, NOW);
-  assert.deepEqual(e, { icon: "/faces/bot.svg", motion: "breathe", badge: "?", alert: true, tooltip: "Waiting for you", label: "your turn", tone: "attention", until: Date.parse("2026-06-01T13:00:00Z"), shape: "tile" });
+  assert.deepEqual(e, { icon: "/faces/bot.svg", motion: "breathe", badge: "?", alert: true, tooltip: "Waiting for you", label: "your turn", tone: "attention", until: Date.parse("2026-06-01T13:00:00Z"), shape: "tile", frames: null, every: 100 });
 });
 
 test("every field is optional: an empty entry is a still, quiet one", () => {
-  assert.deepEqual(liveEntry({}, NOW), { icon: null, motion: "none", badge: null, alert: false, tooltip: null, label: null, tone: "quiet", until: null, shape: "tile" });
+  assert.deepEqual(liveEntry({}, NOW), { icon: null, motion: "none", badge: null, alert: false, tooltip: null, label: null, tone: "quiet", until: null, shape: "tile", frames: null, every: 100 });
   assert.deepEqual(motionsFor(liveEntry({}, NOW)), { avatar: [], halo: null });
 });
 
@@ -88,4 +88,29 @@ test("a silhouette is 24 px around its 18 px slot: its loops move around -3,-3",
   assert.deepEqual(s("breathe"), MOTIONS.breathe);
   // without a face of its own the usual icon stays a tile, with the usual loops
   assert.deepEqual(motionsFor(liveEntry({ motion: "look", shape: "silhouette" }, NOW)).avatar, MOTIONS.look);
+});
+
+test("frames turn in order, each space from its own point, and win over motion", () => {
+  const e = liveEntry({ icon: "/f/still.svg", motion: "look", frames: ["/f/0.svg", "/f/1.svg", "/f/2.svg", "/f/3.svg"], every: 100 }, NOW);
+  assert.deepEqual(e.frames, ["/f/0.svg", "/f/1.svg", "/f/2.svg", "/f/3.svg"]);
+  assert.deepEqual(motionsFor(e).avatar, [], "frames replace the native loop");
+  // One space: frame i at i * every, round and round.
+  const at = (t, key = "a") => frameAt(e, t, key);
+  const base = 1_000_000 - (1_000_000 % 400);
+  const seq = [0, 100, 200, 300, 400].map((d) => at(base + d));
+  assert.deepEqual(seq.slice(1, 5).map((v, k) => (v - seq[k] + 4) % 4), [1, 1, 1, 1]);
+  // Two spaces at the same instant are (usually) on different frames.
+  const keys = ["w1", "w2", "w3", "w4", "w5", "w6"];
+  assert.ok(new Set(keys.map((k) => at(base, k))).size > 1, "every face in step");
+  // Still with less motion, with one frame or none.
+  assert.equal(frameAt(e, base, "a", true), -1);
+  assert.equal(frameAt(liveEntry({ frames: ["/f/0.svg"] }, NOW), base, "a"), -1);
+  assert.equal(frameAt(liveEntry({ icon: "/f/x.svg" }, NOW), base, "a"), -1);
+});
+
+test("unreadable frames or rhythm drop the entry", () => {
+  for (const bad of [
+    { frames: "x.svg" }, { frames: [] }, { frames: ["a.gif"] }, { frames: [3] },
+    { frames: Array(FRAMES_MAX + 1).fill("a.svg") }, { every: 10 }, { every: 5000 }, { every: "100" },
+  ]) assert.equal(liveEntry(bad, NOW), null, JSON.stringify(bad));
 });

@@ -22,6 +22,10 @@ v=$(defaults read com.apple.universalaccess reduceMotion 2>/dev/null) && { [ "$v
 v=$(gsettings get org.gnome.desktop.interface enable-animations 2>/dev/null) && [ "$v" = false ] && echo yes
 exit 0`;
 
+// A frame already under the app home is drawn from where it is: frames are many
+// and a program names each by its content, so copying them (as a face is) would
+// only cost. One outside is copied like a face.
+const inHome = (p) => (p.startsWith(`${appHome()}/`) ? p.slice(appHome().length + 1) : null);
 const where = (icon) => icon.startsWith("/") ? icon : icon.startsWith("~/") ? home() + icon.slice(1) : `${appHome()}/${icon}`;
 
 export class Live {
@@ -58,6 +62,10 @@ export class Live {
         for (const icon of new Set(Object.values(this.entries).map((e) => e.icon).filter(Boolean))) {
           faces[icon] = await useFile(null, where(icon)).catch(() => null);
         }
+        for (const f of new Set(Object.values(this.entries).flatMap((e) => e.frames ?? []))) {
+          if (f in faces) continue;
+          faces[f] = inHome(where(f)) ?? await useFile(null, where(f)).catch(() => null);
+        }
         if (JSON.stringify(faces) !== JSON.stringify(this.faces)) { this.faces = faces; changed = true; }
       }
       if (now - this.reducedAt > MOTION_EVERY) {
@@ -72,11 +80,13 @@ export class Live {
     }
   }
 
-  // A space's entry with its face resolved: { ...entry, face } (face null:
-  // the usual icon), or null when the file says nothing about it.
+  // A space's entry with its face resolved: { ...entry, face, frames } (face
+  // null: the usual icon; frames null until every one of them is ready), or
+  // null when the file says nothing about it.
   of(space) {
     const e = liveFor(this.entries, space);
     if (!e || (e.until !== null && Date.now() >= e.until)) return null;
-    return { ...e, face: e.icon ? this.faces[e.icon] ?? null : null };
+    const frames = e.frames?.map((f) => this.faces[f] ?? null);
+    return { ...e, face: e.icon ? this.faces[e.icon] ?? null : null, frames: frames?.every(Boolean) ? frames : null };
   }
 }

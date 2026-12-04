@@ -100,7 +100,8 @@ export function resolveIcon(found, folderIcon) {
 // data/spacebar/live.json in the app home, keyed by space id or name:
 //   { "api": { "icon": "/path/face.svg", "motion": "breathe", "badge": "?",
 //              "alert": true, "tooltip": "Waiting for your answer", "label": "your turn", "tone": "attention",
-//              "until": "2026-12-01T18:00:00Z", "shape": "silhouette" } }
+//              "until": "2026-12-01T18:00:00Z", "shape": "silhouette",
+//              "frames": ["/path/f0.svg", "/path/f1.svg"], "every": 100 } }
 // The mod only draws it; what it means belongs to whoever writes the file.
 
 // What each motion does to the avatar, natively (loop() on one property). All
@@ -130,6 +131,13 @@ export const LABEL_MAX = 16;
 // so the names stay aligned with the other rows.
 export const SHAPES = ["tile", "silhouette"];
 export const SLOT = 18;
+// A face can move by turning frames: `frames` is 1 to FRAMES_MAX images (svg or
+// png) shown in order, `every` ms each (EVERY), round and round. They win over
+// `motion`, and `icon` stays the still face: shown when the system asks for
+// less motion, before the frames are ready, and by older versions of the mod.
+export const FRAMES_MAX = 240;
+export const EVERY = { min: 40, max: 2000, fallback: 100 };
+const picture = (p) => typeof p === "string" && /\.(svg|png)$/i.test(p.trim());
 export const SILHOUETTE = 24;
 const cut = (s, max) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
@@ -137,8 +145,10 @@ const cut = (s, max) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 // Unknown keys are ignored; a known key with the wrong type drops the entry.
 export function liveEntry(raw, now = Date.now()) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const { icon = null, motion = "none", badge = null, alert = false, tooltip = null, label = null, tone = "quiet", until = null, shape = "tile" } = raw;
-  if (icon !== null && (typeof icon !== "string" || !/\.(svg|png)$/i.test(icon.trim()))) return null;
+  const { icon = null, motion = "none", badge = null, alert = false, tooltip = null, label = null, tone = "quiet", until = null, shape = "tile", frames = null, every = EVERY.fallback } = raw;
+  if (icon !== null && !picture(icon)) return null;
+  if (frames !== null && (!Array.isArray(frames) || !frames.length || frames.length > FRAMES_MAX || !frames.every(picture))) return null;
+  if (typeof every !== "number" || !Number.isFinite(every) || every < EVERY.min || every > EVERY.max) return null;
   if (typeof motion !== "string" || !Object.hasOwn(MOTIONS, motion)) return null;
   if (badge !== null && !BADGES.includes(badge)) return null;
   if (typeof alert !== "boolean") return null;
@@ -152,7 +162,8 @@ export function liveEntry(raw, now = Date.now()) {
   }
   const tip = tooltip?.trim() ? cut(tooltip.trim(), TOOLTIP_MAX) : null;
   const word = label?.trim() ? cut(label.trim().replace(/\s+/g, " "), LABEL_MAX) : null;
-  return { icon: icon?.trim() || null, motion, badge, alert, tooltip: tip, label: word, tone, until: until === null ? null : Date.parse(until), shape };
+  return { icon: icon?.trim() || null, motion, badge, alert, tooltip: tip, label: word, tone, until: until === null ? null : Date.parse(until), shape,
+    frames: frames?.map((f) => f.trim()) ?? null, every };
 }
 
 // The whole file: { key: entry } with only the entries that hold; {} for a
@@ -179,7 +190,7 @@ export const liveFor = (entries, space) => (space && (entries[space.id] ?? entri
 // and a pulse shrinks from 24.
 export function motionsFor(entry, reduced = false) {
   if (!entry || reduced) return { avatar: [], halo: null };
-  const loops = MOTIONS[entry.motion] ?? [];
+  const loops = entry.frames?.length > 1 ? [] : MOTIONS[entry.motion] ?? [];
   const avatar = entry.shape !== "silhouette" || !entry.icon ? loops : loops.map((m) => {
     if (m.property === "left" || m.property === "top") return { ...m, from: m.from - OVER, to: m.to - OVER };
     if (m.property === "width" || m.property === "height") return { ...m, from: m.from * SILHOUETTE / SLOT, to: m.to * SILHOUETTE / SLOT };
@@ -188,6 +199,19 @@ export function motionsFor(entry, reduced = false) {
   return { avatar, halo: entry.alert ? HALO : null };
 }
 const OVER = (SILHOUETTE - SLOT) / 2;
+
+// Which of an entry's frames shows at `now` (ms), or -1 for its still face: one
+// frame or none, or the system asking for less motion. `key` (the space's id)
+// starts each space at its own frame of the cycle, so faces don't move in step;
+// a whole frame, so every face changes on the same beat and the list is drawn
+// once per beat, not once per face.
+export function frameAt(entry, now, key = "", reduced = false) {
+  const n = entry?.frames?.length ?? 0;
+  if (n < 2 || reduced) return -1;
+  const cycle = n * entry.every;
+  const start = (parseInt(hash(String(key)), 16) % n) * entry.every;
+  return Math.floor(((now + start) % cycle) / entry.every);
+}
 
 // The soonest `until` among the entries, so the mod looks again then.
 export const nextExpiry = (entries) => Math.min(Infinity, ...Object.values(entries).map((e) => e.until ?? Infinity));
