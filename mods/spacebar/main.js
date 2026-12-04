@@ -406,11 +406,13 @@ export default class Spaces extends View {
     if (!live) return avatar;
     const { avatar: loops, halo } = motionsFor(live, this.live.reduced);
     const moved = loops.reduce((el, m) => el.loop(m.property, { from: m.from, to: m.to, period: m.period }),
-      loops.some((m) => m.property === "left" || m.property === "top") ? avatar.relative() : avatar);
+      loops.some((m) => m.property === "left" || m.property === "top") && live.shape !== "silhouette" ? avatar.relative() : avatar);
     const alertColor = t.blocked ?? t.accent;
     const badgeColor = { "!": t.blocked ?? t.accent, "?": t.accent, "\u2713": t.done ?? t.ansi2 }[live.badge] ?? t.accent;
+    // A silhouette (lib.js SHAPES) is 24 px in the 18 px slot: the ring goes around the 24.
+    const ring = live.shape === "silhouette" && live.face ? { at: -6, size: 30, round: 10 } : { at: -3, size: 24, round: 8 };
     return h_flex().id(`live-${id}`).relative().size(18).flex_none().items_center().justify_center()
-      .when(live.alert, (el) => el.child(div().absolute().left(-3).top(-3).size(24).rounded(8).border_2().border_color(alertColor)
+      .when(live.alert, (el) => el.child(div().absolute().left(ring.at).top(ring.at).size(ring.size).rounded(ring.round).border_2().border_color(alertColor)
         .when(Boolean(halo), (ring) => ring.loop(halo.property, { from: halo.from, to: halo.to, period: halo.period }))))
       .child(moved)
       .when(Boolean(live.badge), (el) => el.child(h_flex().absolute().right(-5).bottom(-5).size(12).rounded(6).items_center().justify_center()
@@ -873,7 +875,9 @@ export default class Spaces extends View {
       : h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?");
     // live.json can give it a face of its own, and a state, until it says otherwise.
     const live = this.live.of(w);
-    const face = this.liveAvatar(live?.face ? image(live.face).size(18).flex_none().rounded(5) : avatar, live, w.id, t);
+    const face = this.liveAvatar(!live?.face ? avatar
+      : live.shape === "silhouette" ? image(live.face).absolute().left(-3).top(-3).size(24).flex_none()
+      : image(live.face).size(18).flex_none().rounded(5), live, w.id, t);
     return v_flex()
       .relative()
       .id(`space-${w.id}`)

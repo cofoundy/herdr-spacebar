@@ -7,11 +7,11 @@ const NOW = Date.parse("2026-06-01T12:00:00Z");
 
 test("a full entry is read as written", () => {
   const e = liveEntry({ icon: "/faces/bot.svg", motion: "breathe", badge: "?", alert: true, tooltip: "Waiting for you", label: "your turn", tone: "attention", until: "2026-06-01T13:00:00Z" }, NOW);
-  assert.deepEqual(e, { icon: "/faces/bot.svg", motion: "breathe", badge: "?", alert: true, tooltip: "Waiting for you", label: "your turn", tone: "attention", until: Date.parse("2026-06-01T13:00:00Z") });
+  assert.deepEqual(e, { icon: "/faces/bot.svg", motion: "breathe", badge: "?", alert: true, tooltip: "Waiting for you", label: "your turn", tone: "attention", until: Date.parse("2026-06-01T13:00:00Z"), shape: "tile" });
 });
 
 test("every field is optional: an empty entry is a still, quiet one", () => {
-  assert.deepEqual(liveEntry({}, NOW), { icon: null, motion: "none", badge: null, alert: false, tooltip: null, label: null, tone: "quiet", until: null });
+  assert.deepEqual(liveEntry({}, NOW), { icon: null, motion: "none", badge: null, alert: false, tooltip: null, label: null, tone: "quiet", until: null, shape: "tile" });
   assert.deepEqual(motionsFor(liveEntry({}, NOW)), { avatar: [], halo: null });
 });
 
@@ -76,4 +76,16 @@ test("a label is one short line: trimmed, spaces folded, cut with an ellipsis", 
   assert.equal([...long].length, LABEL_MAX);
   assert.ok(long.endsWith("…"));
   for (const tone of TONES) assert.equal(liveEntry({ label: "a", tone }, NOW).tone, tone);
+});
+
+test("a silhouette is 24 px around its 18 px slot: its loops move around -3,-3", () => {
+  assert.equal(liveEntry({ icon: "/f.svg", shape: "blob" }, NOW), null);
+  assert.equal(liveEntry({ icon: "/f.svg", shape: 3 }, NOW), null);
+  const s = (motion) => motionsFor(liveEntry({ icon: "/f.svg", motion, shape: "silhouette" }, NOW)).avatar;
+  assert.deepEqual(s("look"), [{ property: "left", from: -4.5, to: -1.5, period: 3200 }]);
+  assert.deepEqual(s("bounce"), [{ property: "top", from: -3, to: -4.5, period: 1600 }]);
+  assert.deepEqual(s("pulse").map((m) => [m.property, m.from]), [["width", 24], ["height", 24]]);
+  assert.deepEqual(s("breathe"), MOTIONS.breathe);
+  // without a face of its own the usual icon stays a tile, with the usual loops
+  assert.deepEqual(motionsFor(liveEntry({ motion: "look", shape: "silhouette" }, NOW)).avatar, MOTIONS.look);
 });

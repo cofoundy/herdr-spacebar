@@ -100,7 +100,7 @@ export function resolveIcon(found, folderIcon) {
 // data/spacebar/live.json in the app home, keyed by space id or name:
 //   { "api": { "icon": "/path/face.svg", "motion": "breathe", "badge": "?",
 //              "alert": true, "tooltip": "Waiting for your answer", "label": "your turn", "tone": "attention",
-//              "until": "2026-12-01T18:00:00Z" } }
+//              "until": "2026-12-01T18:00:00Z", "shape": "silhouette" } }
 // The mod only draws it; what it means belongs to whoever writes the file.
 
 // What each motion does to the avatar, natively (loop() on one property). All
@@ -121,13 +121,21 @@ const TOOLTIP_MAX = 240;
 // git tail; its tone picks the chip's color from the theme.
 export const TONES = ["quiet", "info", "attention", "warning", "done"];
 export const LABEL_MAX = 16;
+// How the face sits in the row. "tile" (default): an 18 px square with the
+// row's rounded corners, like every other icon. "silhouette": the face draws
+// its own outline on a transparent background (a character, a mascot), so it
+// is not clipped and gets 24 px; it overflows its 18 px slot by 3 px a side,
+// so the names stay aligned with the other rows.
+export const SHAPES = ["tile", "silhouette"];
+export const SLOT = 18;
+export const SILHOUETTE = 24;
 const cut = (s, max) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
 // One entry as the mod uses it, or null when it is expired or unreadable.
 // Unknown keys are ignored; a known key with the wrong type drops the entry.
 export function liveEntry(raw, now = Date.now()) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const { icon = null, motion = "none", badge = null, alert = false, tooltip = null, label = null, tone = "quiet", until = null } = raw;
+  const { icon = null, motion = "none", badge = null, alert = false, tooltip = null, label = null, tone = "quiet", until = null, shape = "tile" } = raw;
   if (icon !== null && (typeof icon !== "string" || !/\.(svg|png)$/i.test(icon.trim()))) return null;
   if (typeof motion !== "string" || !Object.hasOwn(MOTIONS, motion)) return null;
   if (badge !== null && !BADGES.includes(badge)) return null;
@@ -135,13 +143,14 @@ export function liveEntry(raw, now = Date.now()) {
   if (tooltip !== null && typeof tooltip !== "string") return null;
   if (label !== null && typeof label !== "string") return null;
   if (typeof tone !== "string" || !TONES.includes(tone)) return null;
+  if (typeof shape !== "string" || !SHAPES.includes(shape)) return null;
   if (until !== null) {
     const t = typeof until === "string" ? Date.parse(until) : NaN;
     if (Number.isNaN(t) || t <= now) return null;
   }
   const tip = tooltip?.trim() ? cut(tooltip.trim(), TOOLTIP_MAX) : null;
   const word = label?.trim() ? cut(label.trim().replace(/\s+/g, " "), LABEL_MAX) : null;
-  return { icon: icon?.trim() || null, motion, badge, alert, tooltip: tip, label: word, tone, until: until === null ? null : Date.parse(until) };
+  return { icon: icon?.trim() || null, motion, badge, alert, tooltip: tip, label: word, tone, until: until === null ? null : Date.parse(until), shape };
 }
 
 // The whole file: { key: entry } with only the entries that hold; {} for a
@@ -164,10 +173,19 @@ export const liveFor = (entries, space) => (space && (entries[space.id] ?? entri
 // The loops an entry runs: { avatar: [loops], halo: a loop or null }.
 // Nothing moves without an entry. `reduced`: the system asks for less motion;
 // then nothing loops, and an alert's halo stays lit, still.
+// A silhouette sits at -3,-3 and is 24 px: its loops move around that spot
+// and a pulse shrinks from 24.
 export function motionsFor(entry, reduced = false) {
   if (!entry || reduced) return { avatar: [], halo: null };
-  return { avatar: MOTIONS[entry.motion] ?? [], halo: entry.alert ? HALO : null };
+  const loops = MOTIONS[entry.motion] ?? [];
+  const avatar = entry.shape !== "silhouette" || !entry.icon ? loops : loops.map((m) => {
+    if (m.property === "left" || m.property === "top") return { ...m, from: m.from - OVER, to: m.to - OVER };
+    if (m.property === "width" || m.property === "height") return { ...m, from: m.from * SILHOUETTE / SLOT, to: m.to * SILHOUETTE / SLOT };
+    return m;
+  });
+  return { avatar, halo: entry.alert ? HALO : null };
 }
+const OVER = (SILHOUETTE - SLOT) / 2;
 
 // The soonest `until` among the entries, so the mod looks again then.
 export const nextExpiry = (entries) => Math.min(Infinity, ...Object.values(entries).map((e) => e.until ?? Infinity));
