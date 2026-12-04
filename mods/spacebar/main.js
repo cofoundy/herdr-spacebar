@@ -24,12 +24,12 @@
 // its spaces where they'd have their letter.
 //
 // Live avatars (live.js): any program can give a space a face, a motion, a
-// badge, an alert halo, a tooltip and a label through data/spacebar/live.json.
+// badge, an alert that washes its row, a tooltip and a label through data/spacebar/live.json.
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand, settings } from "herdr";
-import { rule, collects, reach, lastPart, resolveIcon, motionsFor } from "./lib.js";
+import { rule, collects, reach, lastPart, resolveIcon, motionsFor, STILL } from "./lib.js";
 import { Live, LIVE_EVERY } from "./live.js";
 import { findIcon, RESCAN, AVATARS_KEY } from "./icons.js";
 import { initOverlay, renderOverlay, openMenu, choiceOf, tileOf } from "./picker.js";
@@ -399,28 +399,36 @@ export default class Spaces extends View {
     cx.spawn(async (cx) => { if (await this.live.refresh().catch(() => false)) cx.notify(); });
   }
 
-  // A space's avatar with what live.json says on it: its motion, an alert's
-  // halo (the theme's "blocked" color), a badge that always carries its
-  // symbol, the tooltip. Without an entry, the avatar as it was.
+  // A space's avatar with what live.json says on it: its motion, a badge that
+  // always carries its symbol, the tooltip. Without an entry, the avatar as it was.
+  // An alert doesn't ring the avatar: it washes the whole row (alertWash).
   liveAvatar(avatar, live, id, t) {
     if (!live) return avatar;
-    const { avatar: loops, halo } = motionsFor(live, this.live.reduced);
+    const { avatar: loops } = motionsFor(live, this.live.reduced);
     const moved = loops.reduce((el, m) => el.loop(m.property, { from: m.from, to: m.to, period: m.period }),
       loops.some((m) => m.property === "left" || m.property === "top") && live.shape !== "silhouette" ? avatar.relative() : avatar);
-    const alertColor = t.blocked ?? t.accent;
     const badgeColor = { "!": t.blocked ?? t.accent, "?": t.accent, "\u2713": t.done ?? t.ansi2 }[live.badge] ?? t.accent;
-    // A silhouette (lib.js SHAPES) is 24 px in the 18 px slot: the ring goes around the 24.
-    // Its badge sits further out, so it doesn't land on the face's eyes.
+    // A silhouette (lib.js SHAPES) is 24 px in the 18 px slot: its badge sits further out, off the face's eyes.
     const big = live.shape === "silhouette" && live.face;
-    const ring = big ? { at: -6, size: 30, round: 10 } : { at: -3, size: 24, round: 8 };
     const badgeAt = big ? { right: -9, bottom: -6 } : { right: -5, bottom: -5 };
     return h_flex().id(`live-${id}`).relative().size(18).flex_none().items_center().justify_center()
-      .when(live.alert, (el) => el.child(div().absolute().left(ring.at).top(ring.at).size(ring.size).rounded(ring.round).border_2().border_color(alertColor)
-        .when(Boolean(halo), (ring) => ring.loop(halo.property, { from: halo.from, to: halo.to, period: halo.period }))))
       .child(moved)
       .when(Boolean(live.badge), (el) => el.child(h_flex().absolute().right(badgeAt.right).bottom(badgeAt.bottom).size(12).rounded(6).items_center().justify_center()
         .bg(badgeColor).border_1().border_color(t.chrome).text_size(8.5).font_bold().text_color(t.chrome).child(live.badge)))
       .when(Boolean(live.tooltip), (el) => el.tooltip(live.tooltip));
+  }
+
+  // An alert colors its whole row with the theme's "blocked" color: a soft wash
+  // whose opacity swings (lib.js HALO), and a solid bar at its left edge, so it
+  // reads without the color too. Painted first, under the row's content.
+  alertWash(live, id, t) {
+    const color = t.blocked ?? t.accent;
+    const { halo } = motionsFor(live, this.live.reduced);
+    return [
+      div().id(`wash-${id}`).absolute().left(0).right(0).top(0).bottom(0).rounded(8).bg(color).opacity(halo ? halo.from : STILL)
+        .when(Boolean(halo), (w) => w.loop(halo.property, { from: halo.from, to: halo.to, period: halo.period })),
+      div().absolute().left(0).top(6).bottom(6).w(3).rounded(2).bg(color),
+    ];
   }
 
   // Herdr's space menu items plus "Change icon…" (picker.js).
@@ -892,6 +900,7 @@ export default class Spaces extends View {
       .rounded(8)
       .when(on, (el) => el.bg(t.selected))
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(Boolean(live?.alert), (el) => el.children(this.alertWash(live, w.id, t)))
       .when(this.pressed === i && this.over !== i, (el) => el.opacity(0.5))
       .when(this.pressed !== null && this.over === i && this.pressed !== i, (el) => el.child(
         div().absolute().left(0).right(0).h(2).bg(t.accent)

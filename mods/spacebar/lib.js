@@ -112,8 +112,10 @@ export const MOTIONS = {
   bounce: [{ property: "top", from: 0, to: -1.5, period: 1600 }],
   pulse: [{ property: "width", from: 18, to: 15.5, period: 2000 }, { property: "height", from: 18, to: 15.5, period: 2000 }],
 };
-// The halo of an alert: a ring around the avatar whose opacity swings.
-export const HALO = { property: "opacity", from: 0.25, to: 1, period: 1100 };
+// The halo of an alert: its whole row takes the theme's "blocked" color, softly,
+// and that wash's opacity swings. Still (STILL) when the system asks for less motion.
+export const HALO = { property: "opacity", from: 0.08, to: 0.22, period: 2200 };
+export const STILL = 0.16;
 // A badge is always one of these symbols, so its color never speaks alone.
 export const BADGES = ["?", "!", "✓"];
 const TOOLTIP_MAX = 240;
@@ -172,7 +174,7 @@ export const liveFor = (entries, space) => (space && (entries[space.id] ?? entri
 
 // The loops an entry runs: { avatar: [loops], halo: a loop or null }.
 // Nothing moves without an entry. `reduced`: the system asks for less motion;
-// then nothing loops, and an alert's halo stays lit, still.
+// then nothing loops, and an alert's row stays washed, still.
 // A silhouette sits at -3,-3 and is 24 px: its loops move around that spot
 // and a pulse shrinks from 24.
 export function motionsFor(entry, reduced = false) {
